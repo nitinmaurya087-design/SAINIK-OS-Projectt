@@ -114,6 +114,27 @@ export const authApi = {
     const { data } = await apiClient.get<User>("/auth/me");
     return data;
   },
+  async getSetupStatus() {
+    const { data } = await apiClient.get<{
+      setup_configured: boolean;
+      custom_commander_exists: boolean;
+    }>("/auth/setup-status");
+    return data;
+  },
+  async setupCommander(payload: {
+    setup_secret: string;
+    email: string;
+    username: string;
+    full_name: string;
+    password: string;
+  }) {
+    const { data } = await apiClient.post<{
+      access_token: string;
+      token_type: string;
+      user: User;
+    }>("/auth/setup-commander", payload);
+    return data;
+  },
 };
 
 export const dashboardApi = {

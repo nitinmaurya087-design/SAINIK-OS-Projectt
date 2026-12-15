@@ -11,6 +11,7 @@ class Settings(BaseSettings):
     CORS_ORIGIN_REGEX: str = r"https://sainik-os-frontend(-[a-z0-9-]+)?\.vercel\.app"
     UPLOAD_DIR: str = "./uploads"
     LOGIN_RATE_LIMIT_PER_MIN: int = 30
+    INITIAL_SETUP_SECRET: str = ""
     PRIVACY_STRICT_UNIT_SCOPE: bool = False
     TRACCAR_ENABLED: bool = False
     TRACCAR_URL: str = ""

@@ -1,8 +1,8 @@
-import React, { useState } from "react";
+import React, { useEffect, useState } from "react";
 import { useNavigate } from "react-router-dom";
-import { Lock, Shield, User as UserIcon } from "lucide-react";
+import { KeyRound, Lock, Shield, User as UserIcon } from "lucide-react";
 import { useAuth } from "../context/AuthContext";
-import { extractErrorMessage } from "../api/client";
+import { authApi, extractErrorMessage, setStoredSession } from "../api/client";
 
 export const LoginPage: React.FC = () => {
   const { login } = useAuth();
@@ -13,6 +13,44 @@ export const LoginPage: React.FC = () => {
   const [showTotp, setShowTotp] = useState(false);
   const [error, setError] = useState<string | null>(null);
   const [submitting, setSubmitting] = useState(false);
+
+  const [setupOpen, setSetupOpen] = useState(false);
+  const [setupStatus, setSetupStatus] = useState<{
+    setup_configured: boolean;
+    custom_commander_exists: boolean;
+  } | null>(null);
+  const [setupSecret, setSetupSecret] = useState("");
+  const [setupEmail, setSetupEmail] = useState("");
+  const [setupUsername, setSetupUsername] = useState("");
+  const [setupName, setSetupName] = useState("");
+  const [setupPassword, setSetupPassword] = useState("");
+  const [setupError, setSetupError] = useState<string | null>(null);
+  const [setupBusy, setSetupBusy] = useState(false);
+
+  useEffect(() => {
+    authApi.getSetupStatus().then(setSetupStatus).catch(() => {});
+  }, []);
+
+  const handleSetupSubmit = async (e: React.FormEvent) => {
+    e.preventDefault();
+    setSetupError(null);
+    setSetupBusy(true);
+    try {
+      const res = await authApi.setupCommander({
+        setup_secret: setupSecret,
+        email: setupEmail.trim(),
+        username: setupUsername.trim(),
+        full_name: setupName.trim(),
+        password: setupPassword,
+      });
+      setStoredSession(res.access_token, res.user);
+      window.location.href = "/";
+    } catch (err) {
+      setSetupError(extractErrorMessage(err, "Commander setup failed"));
+    } finally {
+      setSetupBusy(false);
+    }
+  };
 
   const handleSubmit = async (e: React.FormEvent) => {
     e.preventDefault();
@@ -135,6 +173,82 @@ export const LoginPage: React.FC = () => {
           Authorized personnel only. Contact your unit administrator for access
           credentials.
         </p>
+
+        {!setupStatus?.custom_commander_exists && (
+          <div className="mt-5 border-t border-[#344238] pt-4">
+            <button
+              type="button"
+              onClick={() => setSetupOpen((v) => !v)}
+              className="flex w-full items-center justify-center gap-1.5 text-xs font-medium text-[#79845A] hover:underline"
+            >
+              <KeyRound className="h-3.5 w-3.5" />
+              {setupOpen ? "Hide First-Time Commander Setup" : "First-Time Owner Setup (Create Commander Account)"}
+            </button>
+
+            {setupOpen && (
+              <form onSubmit={handleSetupSubmit} className="mt-3 space-y-2.5 rounded-lg border border-[#344238] bg-[#101713] p-3 text-xs">
+                <p className="text-[11px] text-[#A7B09F]">
+                  Protected one-time provisioning: set <span className="font-mono text-[#E7EBDD]">INITIAL_SETUP_SECRET</span> on the backend, then enter your personal Commander credentials. Setup disables permanently after completion.
+                </p>
+                {setupError && (
+                  <div className="rounded border border-[#C65B50]/40 bg-[#C65B50]/10 p-2 text-[#C65B50]">
+                    {setupError}
+                  </div>
+                )}
+                <input
+                  type="password"
+                  required
+                  value={setupSecret}
+                  onChange={(e) => setSetupSecret(e.target.value)}
+                  placeholder="One-time setup secret (INITIAL_SETUP_SECRET)"
+                  className="w-full rounded border border-[#344238] bg-[#202C24] px-2.5 py-1.5 text-[#E7EBDD]"
+                />
+                <input
+                  type="email"
+                  required
+                  value={setupEmail}
+                  onChange={(e) => setSetupEmail(e.target.value)}
+                  placeholder="Commander email"
+                  className="w-full rounded border border-[#344238] bg-[#202C24] px-2.5 py-1.5 text-[#E7EBDD]"
+                />
+                <div className="grid grid-cols-2 gap-2">
+                  <input
+                    type="text"
+                    required
+                    value={setupUsername}
+                    onChange={(e) => setSetupUsername(e.target.value)}
+                    placeholder="Username"
+                    className="w-full rounded border border-[#344238] bg-[#202C24] px-2.5 py-1.5 text-[#E7EBDD]"
+                  />
+                  <input
+                    type="text"
+                    required
+                    value={setupName}
+                    onChange={(e) => setSetupName(e.target.value)}
+                    placeholder="Full name"
+                    className="w-full rounded border border-[#344238] bg-[#202C24] px-2.5 py-1.5 text-[#E7EBDD]"
+                  />
+                </div>
+                <input
+                  type="password"
+                  required
+                  minLength={8}
+                  value={setupPassword}
+                  onChange={(e) => setSetupPassword(e.target.value)}
+                  placeholder="Password (min 8 chars)"
+                  className="w-full rounded border border-[#344238] bg-[#202C24] px-2.5 py-1.5 text-[#E7EBDD]"
+                />
+                <button
+                  type="submit"
+                  disabled={setupBusy}
+                  className="w-full rounded bg-[#526B45] py-1.5 font-semibold text-[#E7EBDD] disabled:opacity-50"
+                >
+                  {setupBusy ? "Provisioning..." : "Create First Commander Account"}
+                </button>
+              </form>
+            )}
+          </div>
+        )}
       </div>
     </div>
   );

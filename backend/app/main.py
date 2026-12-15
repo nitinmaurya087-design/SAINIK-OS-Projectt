@@ -15,6 +15,7 @@ from sqlalchemy.orm import Session, joinedload
 from app.auth import (
     create_access_token,
     get_current_user,
+    hash_password,
     require_commander,
     verify_password,
 )
@@ -34,6 +35,7 @@ from app.schemas import (
     AssetOut,
     AssetPositionUpdate,
     AssetUpdate,
+    CommanderSetupRequest,
     DashboardSummary,
     FaultCreate,
     FaultOut,
@@ -219,6 +221,80 @@ def login(payload: LoginRequest, request: Request, db: Session = Depends(get_db)
 @app.get("/auth/me", response_model=UserOut)
 def read_me(current_user: User = Depends(get_current_user)):
     return current_user
+
+
+def _custom_commander_exists(db: Session) -> bool:
+    return (
+        db.query(User)
+        .filter(
+            User.role == "commander",
+            User.is_active.is_(True),
+            User.email != "commander@sainikos.local",
+        )
+        .first()
+        is not None
+    )
+
+
+@app.get("/auth/setup-status")
+def get_setup_status(db: Session = Depends(get_db)):
+    return {
+        "setup_configured": bool(settings.INITIAL_SETUP_SECRET.strip()),
+        "custom_commander_exists": _custom_commander_exists(db),
+    }
+
+
+@app.post("/auth/setup-commander", response_model=TokenResponse, status_code=status.HTTP_201_CREATED)
+def setup_first_commander(payload: CommanderSetupRequest, db: Session = Depends(get_db)):
+    import hmac
+
+    configured_secret = settings.INITIAL_SETUP_SECRET.strip()
+    if not configured_secret:
+        raise HTTPException(
+            status_code=status.HTTP_403_FORBIDDEN,
+            detail="One-time setup is disabled (INITIAL_SETUP_SECRET is not configured).",
+        )
+    if _custom_commander_exists(db):
+        raise HTTPException(
+            status_code=status.HTTP_403_FORBIDDEN,
+            detail="One-time Commander setup has already been completed and is permanently disabled.",
+        )
+    if not hmac.compare_digest(payload.setup_secret, configured_secret):
+        raise HTTPException(
+            status_code=status.HTTP_403_FORBIDDEN,
+            detail="Invalid one-time setup secret.",
+        )
+    clean_email = payload.email.strip().lower()
+    clean_username = payload.username.strip()
+    if db.query(User).filter(or_(User.email == clean_email, User.username == clean_username)).first():
+        raise HTTPException(
+            status_code=status.HTTP_409_CONFLICT,
+            detail="An account with that email or username already exists.",
+        )
+    new_cmd = User(
+        username=clean_username,
+        email=clean_email,
+        full_name=payload.full_name.strip(),
+        role="commander",
+        unit_name="HQ Command",
+        hashed_password=hash_password(payload.password),
+        is_active=True,
+    )
+    db.add(new_cmd)
+    db.flush()
+    append_audit_log(
+        db,
+        action="FIRST_TIME_COMMANDER_PROVISIONED",
+        entity_type="user",
+        entity_id=str(new_cmd.id),
+        actor_id=new_cmd.id,
+        actor_name=new_cmd.full_name,
+        details={"username": new_cmd.username, "email": new_cmd.email},
+    )
+    db.commit()
+    db.refresh(new_cmd)
+    token = create_access_token({"sub": str(new_cmd.id), "role": new_cmd.role})
+    return TokenResponse(access_token=token, user=UserOut.model_validate(new_cmd))
 
 
 @app.get("/assets", response_model=list[AssetOut])
