@@ -3,6 +3,7 @@ import { NavLink, Outlet, useNavigate } from "react-router-dom";
 import {
   AlertOctagon,
   Bell,
+  FileBarChart2,
   LayoutDashboard,
   LogOut,
   Map as MapIcon,
@@ -36,6 +37,7 @@ export const Layout: React.FC = () => {
     { to: "/faults", label: "Fault Management", icon: AlertOctagon },
     { to: "/inventory", label: "Inventory & Spares", icon: Package },
     { to: "/maintenance", label: "Maintenance Ops", icon: Wrench },
+    { to: "/reports", label: "Reports & Exports", icon: FileBarChart2 },
     { to: "/field", label: "Field Reporting", icon: Wrench },
   ];
 

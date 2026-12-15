@@ -5,7 +5,7 @@ export default defineConfig({
   timeout: 60000,
   retries: 0,
   use: {
-    baseURL: "http://127.0.0.1:4173",
+    baseURL: process.env.PW_BASE_URL || "http://127.0.0.1:4173",
     headless: true,
     serviceWorkers: "allow",
   },

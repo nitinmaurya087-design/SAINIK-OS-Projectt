@@ -252,9 +252,28 @@ export const maintenanceApi = {
   },
 };
 
+export interface AuditLogEntry {
+  id: number;
+  action: string;
+  entity_type: string;
+  entity_id: string;
+  actor_id: number | null;
+  actor_name: string;
+  details: Record<string, unknown>;
+  prev_hash: string;
+  entry_hash: string;
+  created_at: string | null;
+}
+
 export const enterpriseApi = {
   async verifyAudit() {
     const { data } = await apiClient.get<AuditVerifyResult>("/audit/verify");
+    return data;
+  },
+  async listAuditLogs(limit = 25, offset = 0) {
+    const { data } = await apiClient.get<AuditLogEntry[]>("/audit/logs", {
+      params: { limit, offset },
+    });
     return data;
   },
   async getSparePartsRadar() {
@@ -321,5 +340,81 @@ export const gisApi = {
       `/gis/aois/${aoiId}/analyze`
     );
     return data;
+  },
+};
+
+export interface ReportSummaryResponse {
+  generated_at: string;
+  generated_by: string;
+  role: string;
+  filters: { date_from?: string | null; date_to?: string | null; unit_name?: string | null };
+  readiness: {
+    readiness_score: number;
+    readiness_status: "GREEN" | "YELLOW" | "RED";
+    total_assets: number;
+    operational_assets: number;
+    open_critical_faults: number;
+    low_stock_parts: number;
+    out_of_stock_parts: number;
+    maintenance_backlog: number;
+  };
+  assets: { total: number; operational: number; faulty: number; maintenance: number };
+  faults: {
+    total: number;
+    open: number;
+    in_progress: number;
+    resolved: number;
+    by_severity: { low: number; medium: number; high: number; critical: number };
+  };
+  maintenance: { total: number; scheduled: number; in_progress: number; completed: number };
+  inventory: {
+    total_items: number;
+    total_quantity: number;
+    low_stock_count: number;
+    out_of_stock_count: number;
+  };
+  audit: {
+    valid?: boolean;
+    total_entries?: number;
+    latest_hash?: string;
+    restricted?: boolean;
+    detail?: string;
+  };
+}
+
+export const reportsApi = {
+  async getSummary(params?: {
+    date_from?: string;
+    date_to?: string;
+    unit_name?: string;
+  }) {
+    const { data } = await apiClient.get<ReportSummaryResponse>("/reports/summary", {
+      params,
+    });
+    return data;
+  },
+  async downloadExport(
+    endpoint:
+      | "/reports/export/assets.csv"
+      | "/reports/export/faults.csv"
+      | "/reports/export/inventory.csv"
+      | "/reports/export/maintenance.csv"
+      | "/reports/export/audit.csv"
+      | "/reports/export/readiness.pdf",
+    filename: string,
+    params?: Record<string, string | boolean | undefined>
+  ) {
+    const response = await apiClient.get(endpoint, {
+      params,
+      responseType: "blob",
+    });
+    const url = URL.createObjectURL(response.data);
+    const link = document.createElement("a");
+    link.href = url;
+    link.download = filename;
+    document.body.appendChild(link);
+    link.click();
+    link.remove();
+    URL.revokeObjectURL(url);
   },
 };

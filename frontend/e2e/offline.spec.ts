@@ -1,6 +1,6 @@
 import { expect, test } from "@playwright/test";
 
-const API_URL = "http://127.0.0.1:8000";
+const API_URL = process.env.PW_API_URL || "http://127.0.0.1:8000";
 const ARTIFACT_DIR =
   process.env.PW_SCREENSHOT_DIR ||
   "/Users/nitinmaurya/.gemini/antigravity/brain/b425e547-e716-4620-add2-95366cbe9596";
