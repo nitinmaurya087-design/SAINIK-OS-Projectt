@@ -8,6 +8,7 @@ class Settings(BaseSettings):
     ALGORITHM: str = "HS256"
     ACCESS_TOKEN_EXPIRE_MINUTES: int = 720
     CORS_ORIGINS: str = "http://localhost:5173,http://127.0.0.1:5173,http://localhost:4173,http://127.0.0.1:4173"
+    CORS_ORIGIN_REGEX: str = r"https://sainik-os-frontend(-[a-z0-9-]+)?\.vercel\.app"
     UPLOAD_DIR: str = "./uploads"
     LOGIN_RATE_LIMIT_PER_MIN: int = 30
     PRIVACY_STRICT_UNIT_SCOPE: bool = False

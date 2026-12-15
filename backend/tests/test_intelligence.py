@@ -261,3 +261,17 @@ def test_security_dashboard_and_totp_mfa(client):
     # Disable TOTP so technician account remains unlocked for subsequent tests
     dis = client.post("/security/totp/disable", headers=tech_h)
     assert dis.status_code == 200 and dis.json()["totp_enabled"] is False
+
+
+def test_vercel_preview_cors_preflight_allowed(client):
+    preview_origin = "https://sainik-os-frontend-ksa0yqjit-nitinmaurya087-designs-projects.vercel.app"
+    res = client.options(
+        "/auth/login",
+        headers={
+            "Origin": preview_origin,
+            "Access-Control-Request-Method": "POST",
+            "Access-Control-Request-Headers": "content-type",
+        },
+    )
+    assert res.status_code == 200
+    assert res.headers.get("access-control-allow-origin") == preview_origin
