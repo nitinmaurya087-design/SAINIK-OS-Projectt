@@ -275,3 +275,73 @@ def test_vercel_preview_cors_preflight_allowed(client):
     )
     assert res.status_code == 200
     assert res.headers.get("access-control-allow-origin") == preview_origin
+
+
+def test_one_time_commander_setup_and_lockdown(client, monkeypatch):
+    from app.config import settings
+
+    # Unconfigured INITIAL_SETUP_SECRET -> disabled (403)
+    monkeypatch.setattr(settings, "INITIAL_SETUP_SECRET", "")
+    st0 = client.get("/auth/setup-status").json()
+    assert st0["setup_configured"] is False
+    r0 = client.post(
+        "/auth/setup-commander",
+        json={
+            "setup_secret": "any-secret-123",
+            "email": "owner@sainikos.test",
+            "username": "owner_cmd",
+            "full_name": "Owner Commander",
+            "password": "OwnerStrongPassword@123",
+        },
+    )
+    assert r0.status_code == 403
+
+    # Configured secret -> wrong secret rejected (403)
+    monkeypatch.setattr(settings, "INITIAL_SETUP_SECRET", "one-time-secret-999")
+    r_bad = client.post(
+        "/auth/setup-commander",
+        json={
+            "setup_secret": "wrong-secret-000",
+            "email": "owner@sainikos.test",
+            "username": "owner_cmd",
+            "full_name": "Owner Commander",
+            "password": "OwnerStrongPassword@123",
+        },
+    )
+    assert r_bad.status_code == 403
+
+    # Valid secret -> creates Commander once and returns JWT
+    r_ok = client.post(
+        "/auth/setup-commander",
+        json={
+            "setup_secret": "one-time-secret-999",
+            "email": "owner@sainikos.test",
+            "username": "owner_cmd",
+            "full_name": "Owner Commander",
+            "password": "OwnerStrongPassword@123",
+        },
+    )
+    assert r_ok.status_code == 201
+    assert r_ok.json()["user"]["role"] == "commander"
+
+    # Login with newly provisioned email succeeds
+    l_new = client.post(
+        "/auth/login",
+        json={"username": "owner@sainikos.test", "password": "OwnerStrongPassword@123"},
+    )
+    assert l_new.status_code == 200
+
+    # Setup is now permanently disabled (403)
+    st1 = client.get("/auth/setup-status").json()
+    assert st1["custom_commander_exists"] is True
+    r_again = client.post(
+        "/auth/setup-commander",
+        json={
+            "setup_secret": "one-time-secret-999",
+            "email": "second@sainikos.test",
+            "username": "second_cmd",
+            "full_name": "Second",
+            "password": "SecondPassword@123",
+        },
+    )
+    assert r_again.status_code == 403
