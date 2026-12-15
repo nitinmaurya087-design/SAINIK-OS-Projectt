@@ -97,10 +97,10 @@ export const CesiumGlobeViewer: React.FC<CesiumGlobeViewerProps> = ({
       }
 
       viewer.camera.setView({
-        destination: Cesium.Cartesian3.fromDegrees(70.91, 26.86, 18000),
+        destination: Cesium.Cartesian3.fromDegrees(70.91, 26.79, 26000),
         orientation: {
           heading: Cesium.Math.toRadians(0),
-          pitch: Cesium.Math.toRadians(-45),
+          pitch: Cesium.Math.toRadians(-42),
           roll: 0,
         },
       });
@@ -246,8 +246,20 @@ export const CesiumGlobeViewer: React.FC<CesiumGlobeViewerProps> = ({
       viewer.entities.add({
         id: `asset-${asset.id}`,
         name: `${asset.code} — ${asset.name}`,
-        position: Cesium.Cartesian3.fromDegrees(asset.longitude, asset.latitude, 140),
+        position: Cesium.Cartesian3.fromDegrees(asset.longitude, asset.latitude, 260),
         properties: { assetId: asset.id },
+        polyline: {
+          positions: Cesium.Cartesian3.fromDegreesArrayHeights([
+            asset.longitude,
+            asset.latitude,
+            0,
+            asset.longitude,
+            asset.latitude,
+            260,
+          ]),
+          width: 2,
+          material: color.withAlpha(0.75),
+        },
         point: {
           pixelSize: isSelected ? 16 : 12,
           color,
@@ -294,8 +306,8 @@ export const CesiumGlobeViewer: React.FC<CesiumGlobeViewerProps> = ({
     const v = viewerRef.current;
     if (!v || v.isDestroyed()) return;
     v.camera.flyTo({
-      destination: Cesium.Cartesian3.fromDegrees(70.91, 26.86, 18000),
-      orientation: { heading: 0, pitch: Cesium.Math.toRadians(-45), roll: 0 },
+      destination: Cesium.Cartesian3.fromDegrees(70.91, 26.79, 26000),
+      orientation: { heading: 0, pitch: Cesium.Math.toRadians(-42), roll: 0 },
       duration: 0.6,
     });
   };

@@ -255,7 +255,7 @@ test.describe("SAINIK OS Real-Browser Offline-First Verification", () => {
     expect(cesiumBox?.height ?? 0).toBeGreaterThan(200);
     await page.getByRole("button", { name: "3D Zoom In" }).click();
     await page.getByRole("button", { name: /reset 3d/i }).click();
-    await page.waitForTimeout(1200);
+    await page.waitForTimeout(3000);
     await page.screenshot({ path: `${ARTIFACT_DIR}/pw-cesium-3d.png`, fullPage: true });
 
     // Resize test on 3D Globe
