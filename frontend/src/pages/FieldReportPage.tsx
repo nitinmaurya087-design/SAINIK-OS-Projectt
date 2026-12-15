@@ -14,7 +14,7 @@ import {
   WifiOff,
   Wrench,
 } from "lucide-react";
-import { assetsApi, enterpriseApi, extractErrorMessage } from "../api/client";
+import { assetsApi, enterpriseApi, extractErrorMessage, intelligenceApi } from "../api/client";
 import { db } from "../db/database";
 import { compressImageFile, dataUrlToBlob } from "../utils/imageCompress";
 import { StatusBadge } from "../components/StatusBadge";
@@ -108,6 +108,12 @@ export const FieldReportPage: React.FC = () => {
   const [queuedPhotoCount, setQueuedPhotoCount] = useState(0);
   const [simNetworkDown, setSimNetworkDown] = useState(false);
   const [meshStatus, setMeshStatus] = useState<string>("Idle (BroadcastChannel ready)");
+  const [photoSuggestion, setPhotoSuggestion] = useState<{
+    suggested_title: string;
+    suggested_severity: FaultSeverity;
+    suggested_description: string;
+  } | null>(null);
+  const [suggestingPhoto, setSuggestingPhoto] = useState(false);
   const effectiveOnline = online && !simNetworkDown;
 
   const flushPhotoQueue = useCallback(async () => {
@@ -937,20 +943,85 @@ export const FieldReportPage: React.FC = () => {
             )}
           </div>
           {pendingPhoto && (
-            <div className="mt-2 flex items-center gap-3 text-xs text-[#A7B09F]">
-              <img
-                src={pendingPhoto.dataUrl}
-                alt="Fault attachment preview"
-                className="h-12 w-12 rounded object-cover"
-              />
-              <span className="truncate">{pendingPhoto.filename}</span>
-              <button
-                type="button"
-                onClick={() => setPendingPhoto(null)}
-                className="text-[#C65B50] hover:underline"
-              >
-                Remove
-              </button>
+            <div className="mt-2 space-y-2">
+              <div className="flex flex-wrap items-center gap-3 text-xs text-[#A7B09F]">
+                <img
+                  src={pendingPhoto.dataUrl}
+                  alt="Fault attachment preview"
+                  className="h-12 w-12 rounded object-cover"
+                />
+                <span className="truncate">{pendingPhoto.filename}</span>
+                {effectiveOnline && (
+                  <button
+                    type="button"
+                    disabled={suggestingPhoto}
+                    onClick={async () => {
+                      setSuggestingPhoto(true);
+                      try {
+                        const blob = dataUrlToBlob(
+                          pendingPhoto.dataUrl,
+                          pendingPhoto.contentType
+                        );
+                        const s = await intelligenceApi.suggestFaultFromPhoto(
+                          blob,
+                          pendingPhoto.filename
+                        );
+                        setPhotoSuggestion(s);
+                      } finally {
+                        setSuggestingPhoto(false);
+                      }
+                    }}
+                    className="rounded border border-[#79845A]/50 bg-[#526B45]/20 px-2.5 py-1 text-[11px] font-medium text-[#E7EBDD]"
+                  >
+                    {suggestingPhoto ? "Analyzing..." : "Suggest Fault (Advisory)"}
+                  </button>
+                )}
+                <button
+                  type="button"
+                  onClick={() => {
+                    setPendingPhoto(null);
+                    setPhotoSuggestion(null);
+                  }}
+                  className="text-[#C65B50] hover:underline"
+                >
+                  Remove
+                </button>
+              </div>
+              {photoSuggestion && (
+                <div className="rounded border border-[#D5A441]/40 bg-[#101713] p-3 text-xs">
+                  <p className="font-semibold text-[#D5A441]">
+                    Advisory Photo Suggestion (Technician Approval Required)
+                  </p>
+                  <p className="mt-1 text-[#E7EBDD]">
+                    <strong>Title:</strong> {photoSuggestion.suggested_title} (
+                    {photoSuggestion.suggested_severity})
+                  </p>
+                  <p className="mt-0.5 text-[#A7B09F]">
+                    {photoSuggestion.suggested_description}
+                  </p>
+                  <div className="mt-2 flex gap-2">
+                    <button
+                      type="button"
+                      onClick={() => {
+                        setTitle(photoSuggestion.suggested_title);
+                        setSeverity(photoSuggestion.suggested_severity);
+                        setDescription(photoSuggestion.suggested_description);
+                        setPhotoSuggestion(null);
+                      }}
+                      className="rounded bg-[#526B45] px-2.5 py-1 text-[11px] font-semibold text-[#E7EBDD]"
+                    >
+                      Approve &amp; Fill Form
+                    </button>
+                    <button
+                      type="button"
+                      onClick={() => setPhotoSuggestion(null)}
+                      className="rounded border border-[#344238] px-2.5 py-1 text-[11px] text-[#A7B09F]"
+                    >
+                      Dismiss
+                    </button>
+                  </div>
+                </div>
+              )}
             </div>
           )}
         </div>

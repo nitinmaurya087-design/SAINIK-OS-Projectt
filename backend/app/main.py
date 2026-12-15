@@ -21,13 +21,14 @@ from app.auth import (
 from app.audit_service import append_audit_log, verify_audit_chain
 from app.config import settings
 from app.database import SessionLocal, ensure_schema_upgrades, get_db
-from app.models import Asset, Fault, InventoryItem, MaintenanceRecord, SyncChangeLog, User, VisibilityGrant
+from app.models import Asset, Fault, InventoryItem, LoginEvent, MaintenanceRecord, SyncChangeLog, User, VisibilityGrant
 from app.readiness import calculate_readiness
 from app.routers_enterprise import router as enterprise_router
 from app.routers_gis import router as gis_router
 from app.routers_reports import router as reports_router
 from app.intelligence.router import router as intelligence_router
 from app.intelligence.predictive import load_risk_model
+from app.intelligence.totp import verify_totp_code
 from app.schemas import (
     AssetCreate,
     AssetOut,
@@ -170,10 +171,46 @@ def login(payload: LoginRequest, request: Request, db: Session = Depends(get_db)
         .first()
     )
     if not user or not verify_password(payload.password, user.hashed_password):
+        db.add(
+            LoginEvent(
+                user_id=user.id if user else None,
+                username=payload.username[:64],
+                outcome="failed",
+                ip_address=client_ip[:64],
+                detail="Invalid username or password",
+            )
+        )
+        db.commit()
         raise HTTPException(
             status_code=status.HTTP_401_UNAUTHORIZED,
             detail="Invalid username or password",
         )
+    if getattr(user, "totp_enabled", False):
+        if not payload.totp_code or not verify_totp_code(user.totp_secret or "", payload.totp_code):
+            db.add(
+                LoginEvent(
+                    user_id=user.id,
+                    username=user.username,
+                    outcome="mfa_required",
+                    ip_address=client_ip[:64],
+                    detail="TOTP MFA code missing or invalid",
+                )
+            )
+            db.commit()
+            raise HTTPException(
+                status_code=status.HTTP_401_UNAUTHORIZED,
+                detail="Valid TOTP MFA code required",
+            )
+    db.add(
+        LoginEvent(
+            user_id=user.id,
+            username=user.username,
+            outcome="success",
+            ip_address=client_ip[:64],
+            detail=f"Authenticated ({user.role})",
+        )
+    )
+    db.commit()
     token = create_access_token({"sub": str(user.id), "role": user.role})
     return TokenResponse(access_token=token, user=UserOut.model_validate(user))
 

@@ -112,3 +112,152 @@ def test_spare_parts_30day_forecast_and_rbac(client):
     assert "expected_30d_demand" in first
     assert "shortfall" in first
     assert "recommended_reorder_qty" in first
+
+
+def test_ai_maintenance_assistant_rag_and_fallback(client):
+    token = _login(client, "technician", "Tech@123")
+    headers = {"Authorization": f"Bearer {token}"}
+
+    # Supported Hindi/Hinglish + English manual query
+    r1 = client.post(
+        "/assistant/query",
+        headers=headers,
+        json={"question": "Engine garam hona coolant overheat procedure"},
+    )
+    assert r1.status_code == 200
+    b1 = r1.json()
+    assert b1["supported"] is True
+    assert len(b1["citations"]) >= 1
+
+    # Unsupported query fallback
+    r2 = client.post(
+        "/assistant/query",
+        headers=headers,
+        json={"question": "quantum rocket launch recipe xyz123"},
+    )
+    assert r2.status_code == 200
+    b2 = r2.json()
+    assert b2["supported"] is False
+    assert b2["citations"] == []
+
+    # Devanagari Hindi manual query
+    r3 = client.post(
+        "/assistant/query",
+        headers=headers,
+        json={"question": "इंजन गर्म होना कूलेंट"},
+    )
+    assert r3.status_code == 200
+    b3 = r3.json()
+    assert b3["supported"] is True
+    assert len(b3["citations"]) >= 1
+
+    # Rate limit enforcement (20/min)
+    from app.intelligence import assistant as assistant_mod
+
+    assistant_mod._ASSISTANT_RATE.clear()
+    for _ in range(assistant_mod.ASSISTANT_LIMIT_PER_MIN):
+        ok_resp = client.post(
+            "/assistant/query",
+            headers=headers,
+            json={"question": "cooling overheat"},
+        )
+        assert ok_resp.status_code == 200
+    limited = client.post(
+        "/assistant/query",
+        headers=headers,
+        json={"question": "cooling overheat"},
+    )
+    assert limited.status_code == 429
+    assistant_mod._ASSISTANT_RATE.clear()
+
+
+def test_photo_fault_suggestion_requires_approval(client):
+    token = _login(client, "technician", "Tech@123")
+    headers = {"Authorization": f"Bearer {token}"}
+
+    # Valid image
+    res = client.post(
+        "/faults/suggest-from-photo",
+        headers=headers,
+        files={"file": ("engine_leak.png", b"\x89PNG\r\n\x1a\n" + b"0" * 64, "image/png")},
+    )
+    assert res.status_code == 200
+    data = res.json()
+    assert data["requires_technician_approval"] is True
+    assert data["auto_submitted"] is False
+    assert data["suggested_severity"] == "high"
+
+    # Unsupported file type rejected
+    bad = client.post(
+        "/faults/suggest-from-photo",
+        headers=headers,
+        files={"file": ("bad.txt", b"hello", "text/plain")},
+    )
+    assert bad.status_code == 415
+
+
+def test_anomaly_detection_and_what_if_simulation(client):
+    cmd_token = _login(client, "commander", "Commander@123")
+    tech_token = _login(client, "technician", "Tech@123")
+    cmd_h = {"Authorization": f"Bearer {cmd_token}"}
+    tech_h = {"Authorization": f"Bearer {tech_token}"}
+
+    assert client.post("/telemetry/anomalies/scan", headers=tech_h).status_code == 403
+    scan = client.post("/telemetry/anomalies/scan", headers=cmd_h)
+    assert scan.status_code == 200
+    assert scan.json()["total_assets"] >= 20
+
+    # What-if simulation must not mutate DB
+    before_assets = client.get("/assets", headers=cmd_h).json()
+    op_ids = [a["id"] for a in before_assets if a["status"] == "operational"][:2]
+    sim = client.post(
+        "/readiness/simulate",
+        headers=cmd_h,
+        json={"unavailable_asset_ids": op_ids},
+    )
+    assert sim.status_code == 200
+    sdata = sim.json()
+    assert sdata["mutated_database"] is False
+    assert sdata["after"]["operational_assets"] == sdata["before"]["operational_assets"] - 2
+    assert sdata["delta_score"] < 0
+
+
+def test_security_dashboard_and_totp_mfa(client):
+    from app.intelligence.totp import _hotp
+    import time
+
+    cmd_token = _login(client, "commander", "Commander@123")
+    tech_token = _login(client, "technician", "Tech@123")
+    cmd_h = {"Authorization": f"Bearer {cmd_token}"}
+    tech_h = {"Authorization": f"Bearer {tech_token}"}
+
+    assert client.get("/security/overview", headers=tech_h).status_code == 403
+    sec = client.get("/security/overview", headers=cmd_h)
+    assert sec.status_code == 200
+    sbody = sec.json()
+    assert sbody["audit_chain"]["valid"] is True
+    assert len(sbody["login_events"]) >= 1
+
+    # TOTP setup -> enable -> verify login -> disable
+    setup = client.post("/security/totp/setup", headers=tech_h)
+    assert setup.status_code == 200
+    secret = setup.json()["secret"]
+    code = _hotp(secret, int(time.time() // 30))
+
+    en = client.post("/security/totp/enable", headers=tech_h, json={"code": code})
+    assert en.status_code == 200 and en.json()["totp_enabled"] is True
+
+    # Login without code should fail 401
+    no_code = client.post("/auth/login", json={"username": "technician", "password": "Tech@123"})
+    assert no_code.status_code == 401
+
+    # Login with valid code succeeds
+    with_code = client.post(
+        "/auth/login",
+        json={"username": "technician", "password": "Tech@123", "totp_code": code},
+    )
+    assert with_code.status_code == 200
+
+    # Disable TOTP so technician account remains unlocked for subsequent tests
+    dis = client.post("/security/totp/disable", headers=tech_h)
+    assert dis.status_code == 200 and dis.json()["totp_enabled"] is False

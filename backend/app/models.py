@@ -19,6 +19,8 @@ class User(Base):
     role = Column(String(32), nullable=False, default="technician")  # commander | technician
     unit_name = Column(String(64), nullable=False, default="Alpha Squadron")
     hashed_password = Column(String(256), nullable=False)
+    totp_secret = Column(String(64), nullable=True)
+    totp_enabled = Column(Boolean, default=False, nullable=False)
     is_active = Column(Boolean, default=True, nullable=False)
     created_at = Column(DateTime(timezone=True), default=utcnow, nullable=False)
 
@@ -234,3 +236,15 @@ class AssetTypePart(Base):
     created_at = Column(DateTime(timezone=True), default=utcnow, nullable=False)
 
     inventory_item = relationship("InventoryItem")
+
+
+class LoginEvent(Base):
+    __tablename__ = "login_events"
+
+    id = Column(Integer, primary_key=True, index=True)
+    user_id = Column(Integer, ForeignKey("users.id", ondelete="SET NULL"), nullable=True, index=True)
+    username = Column(String(64), nullable=False, index=True)
+    outcome = Column(String(32), nullable=False)  # success | failed | mfa_required
+    ip_address = Column(String(64), nullable=False, default="unknown")
+    detail = Column(String(256), nullable=False, default="")
+    created_at = Column(DateTime(timezone=True), default=utcnow, nullable=False)

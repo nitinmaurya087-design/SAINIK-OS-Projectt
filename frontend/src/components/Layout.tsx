@@ -3,8 +3,10 @@ import { NavLink, Outlet, useNavigate } from "react-router-dom";
 import {
   AlertOctagon,
   Bell,
+  Bot,
   ClipboardCheck,
   FileBarChart2,
+  Lock,
   LayoutDashboard,
   LogOut,
   Map as MapIcon,
@@ -34,6 +36,7 @@ export const Layout: React.FC = () => {
       ? [
           { to: "/", label: "Commander Dashboard", icon: LayoutDashboard },
           { to: "/planner", label: "Readiness Planner", icon: ClipboardCheck },
+          { to: "/security", label: "Security & Anomalies", icon: Lock },
         ]
       : []),
     { to: "/map", label: "ForceView Live Map", icon: MapIcon },
@@ -42,6 +45,7 @@ export const Layout: React.FC = () => {
     { to: "/inventory", label: "Inventory & Spares", icon: Package },
     { to: "/maintenance", label: "Maintenance Ops", icon: Wrench },
     { to: "/reports", label: "Reports & Exports", icon: FileBarChart2 },
+    { to: "/assistant", label: "Maintenance Assistant", icon: Bot },
     { to: "/field", label: "Field Reporting", icon: Wrench },
   ];
 

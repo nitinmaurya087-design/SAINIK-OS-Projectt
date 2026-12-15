@@ -13,7 +13,7 @@ interface AuthContextValue {
   user: User | null;
   token: string | null;
   loading: boolean;
-  login: (username: string, password: string) => Promise<User>;
+  login: (username: string, password: string, totpCode?: string) => Promise<User>;
   logout: () => void;
 }
 
@@ -65,8 +65,8 @@ export const AuthProvider: React.FC<{ children: React.ReactNode }> = ({ children
     };
   }, [logout]);
 
-  const login = useCallback(async (username: string, password: string) => {
-    const res = await authApi.login(username, password);
+  const login = useCallback(async (username: string, password: string, totpCode?: string) => {
+    const res = await authApi.login(username, password, totpCode);
     setStoredSession(res.access_token, res.user);
     setToken(res.access_token);
     setUser(res.user);

@@ -29,6 +29,10 @@ def ensure_schema_upgrades() -> None:
             u_cols = {row[1] for row in conn.execute(text("PRAGMA table_info(users)")).fetchall()}
             if "unit_name" not in u_cols:
                 conn.execute(text("ALTER TABLE users ADD COLUMN unit_name VARCHAR(64) NOT NULL DEFAULT 'Alpha Squadron'"))
+            if "totp_secret" not in u_cols:
+                conn.execute(text("ALTER TABLE users ADD COLUMN totp_secret VARCHAR(64)"))
+            if "totp_enabled" not in u_cols:
+                conn.execute(text("ALTER TABLE users ADD COLUMN totp_enabled BOOLEAN NOT NULL DEFAULT 0"))
 
 
 def get_db():

@@ -95,12 +95,19 @@ export function extractErrorMessage(err: unknown, fallback = "Request failed"): 
 }
 
 export const authApi = {
-  async login(username: string, password: string) {
+  async login(username: string, password: string, totp_code?: string) {
+    const payload: { username: string; password: string; totp_code?: string } = {
+      username,
+      password,
+    };
+    if (totp_code && totp_code.trim()) {
+      payload.totp_code = totp_code.trim();
+    }
     const { data } = await apiClient.post<{
       access_token: string;
       token_type: string;
       user: User;
-    }>("/auth/login", { username, password });
+    }>("/auth/login", payload);
     return data;
   },
   async me() {
@@ -517,6 +524,122 @@ export const intelligenceApi = {
   },
   async getInventoryForecast() {
     const { data } = await apiClient.get<InventoryForecastResponse>("/inventory/forecast");
+    return data;
+  },
+  async queryAssistant(question: string) {
+    const { data } = await apiClient.post<{
+      supported: boolean;
+      answer: string;
+      citations: Array<{ source: string; title: string; excerpt: string; score: number }>;
+      mode: string;
+      is_synthetic_demo: boolean;
+    }>("/assistant/query", { question });
+    return data;
+  },
+  async suggestFaultFromPhoto(file: Blob, filename: string) {
+    const form = new FormData();
+    form.append("file", file, filename);
+    const { data } = await apiClient.post<{
+      suggested_title: string;
+      suggested_severity: "low" | "medium" | "high" | "critical";
+      suggested_description: string;
+      requires_technician_approval: boolean;
+      auto_submitted: boolean;
+      is_synthetic_demo: boolean;
+    }>("/faults/suggest-from-photo", form);
+    return data;
+  },
+  async getTelemetryAnomalies() {
+    const { data } = await apiClient.get<{
+      total_assets: number;
+      anomaly_count: number;
+      anomalies: Array<{
+        asset_id: number;
+        code: string;
+        name: string;
+        status: string;
+        z_score: number;
+        isolation_forest_flag: boolean;
+        severity: string;
+        reason: string;
+      }>;
+      is_synthetic_demo: boolean;
+    }>("/telemetry/anomalies");
+    return data;
+  },
+  async scanTelemetryAnomalies() {
+    const { data } = await apiClient.post<{
+      total_assets: number;
+      anomaly_count: number;
+      anomalies: Array<{
+        asset_id: number;
+        code: string;
+        name: string;
+        status: string;
+        z_score: number;
+        isolation_forest_flag: boolean;
+        severity: string;
+        reason: string;
+      }>;
+      is_synthetic_demo: boolean;
+    }>("/telemetry/anomalies/scan");
+    return data;
+  },
+  async simulateWhatIf(unavailable_asset_ids: number[]) {
+    const { data } = await apiClient.post<{
+      before: {
+        operational_assets: number;
+        readiness_percentage: number;
+        readiness_score: number;
+        readiness_status: string;
+      };
+      after: {
+        operational_assets: number;
+        readiness_percentage: number;
+        readiness_score: number;
+        readiness_status: string;
+      };
+      delta_score: number;
+      affected_assets: Array<{ id: number; code: string; name: string; current_status: string }>;
+      mutated_database: boolean;
+      is_synthetic_demo: boolean;
+    }>("/readiness/simulate", { unavailable_asset_ids });
+    return data;
+  },
+  async getSecurityOverview() {
+    const { data } = await apiClient.get<{
+      audit_chain: { valid: boolean; total_entries: number; latest_hash: string };
+      totp_enabled: boolean;
+      login_rate_limit_per_min: number;
+      privacy_strict_unit_scope: boolean;
+      security_headers: string[];
+      login_events: Array<{
+        id: number;
+        username: string;
+        outcome: string;
+        ip_address: string;
+        detail: string;
+        created_at: string | null;
+      }>;
+    }>("/security/overview");
+    return data;
+  },
+  async setupTotp() {
+    const { data } = await apiClient.post<{
+      secret: string;
+      otpauth_uri: string;
+      totp_enabled: boolean;
+    }>("/security/totp/setup");
+    return data;
+  },
+  async enableTotp(code: string) {
+    const { data } = await apiClient.post<{ totp_enabled: boolean }>("/security/totp/enable", {
+      code,
+    });
+    return data;
+  },
+  async disableTotp() {
+    const { data } = await apiClient.post<{ totp_enabled: boolean }>("/security/totp/disable");
     return data;
   },
 };
