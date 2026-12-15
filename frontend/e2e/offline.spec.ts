@@ -218,6 +218,8 @@ test.describe("SAINIK OS Real-Browser Offline-First Verification", () => {
   }) => {
     const context = await browser.newContext({ viewport: { width: 1440, height: 900 } });
     const page = await context.newPage();
+    const pageErrors: string[] = [];
+    page.on("pageerror", (err) => pageErrors.push(err.message));
 
     await page.goto("/login");
     await page.getByLabel(/username or email/i).fill("commander");
@@ -228,21 +230,51 @@ test.describe("SAINIK OS Real-Browser Offline-First Verification", () => {
     await page.goto("/map");
     await expect(page.getByText(/forceview live gis & 3d twin/i)).toBeVisible();
 
+    // Open Layers panel & test style switch + coordinate/asset search
+    await page.getByRole("button", { name: /^layers$/i }).click();
+    await page.getByRole("button", { name: /satellite/i }).click();
+    await page.getByRole("button", { name: /street \(osm\)/i }).click();
+    await page.getByLabel(/search asset or coordinates/i).fill("SNK-04");
+    await page.getByLabel(/search asset or coordinates/i).press("Enter");
+    await expect(page.getByText("Garuda UAV-02")).toBeVisible();
+    await page.getByRole("button", { name: /close asset details/i }).click();
+
     // Open AOIs drawer & analyze seeded AOI
     await page.getByRole("button", { name: /aois \(/i }).click();
     await expect(page.getByText("Sector-7 Alpha Patrol Box")).toBeVisible();
     await page.getByRole("button", { name: /analyze aoi/i }).first().click();
     await expect(page.getByText(/assets inside:/i)).toBeVisible();
 
-    // Switch to 3D Globe (CesiumJS) and 3D Mesh (Three.js)
+    // Switch to 3D Globe (CesiumJS) and verify canvas + controls
     await page.getByRole("button", { name: /3d globe/i }).click();
-    await page.waitForTimeout(1000);
+    const cesiumCanvas = page.locator(".cesium-widget canvas").first();
+    await expect(cesiumCanvas).toBeVisible({ timeout: 15000 });
+    const cesiumBox = await cesiumCanvas.boundingBox();
+    expect(cesiumBox?.width ?? 0).toBeGreaterThan(200);
+    expect(cesiumBox?.height ?? 0).toBeGreaterThan(200);
+    await page.getByRole("button", { name: "3D Zoom In" }).click();
+    await page.getByRole("button", { name: /reset 3d/i }).click();
+    await page.waitForTimeout(1200);
     await page.screenshot({ path: `${ARTIFACT_DIR}/pw-cesium-3d.png`, fullPage: true });
 
+    // Resize test on 3D Globe
+    await page.setViewportSize({ width: 768, height: 1024 });
+    await page.waitForTimeout(300);
+    const resizedBox = await cesiumCanvas.boundingBox();
+    expect(resizedBox?.width ?? 0).toBeGreaterThan(200);
+    await page.setViewportSize({ width: 1440, height: 900 });
+
+    // Switch to 3D Mesh (Three.js) and verify canvas + controls
     await page.getByRole("button", { name: /3d mesh/i }).click();
+    const threeCanvas = page.locator("canvas").last();
+    await expect(threeCanvas).toBeVisible({ timeout: 10000 });
+    const threeBox = await threeCanvas.boundingBox();
+    expect(threeBox?.width ?? 0).toBeGreaterThan(200);
+    await page.getByRole("button", { name: /^reset$/i }).click();
     await page.waitForTimeout(800);
     await page.screenshot({ path: `${ARTIFACT_DIR}/pw-three-3d.png`, fullPage: true });
 
+    expect(pageErrors).toHaveLength(0);
     await context.close();
   });
 });

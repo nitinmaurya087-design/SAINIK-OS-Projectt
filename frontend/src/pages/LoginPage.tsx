@@ -27,16 +27,16 @@ export const LoginPage: React.FC = () => {
   };
 
   return (
-    <div className="flex min-h-screen items-center justify-center bg-[#0B1220] px-4">
-      <div className="w-full max-w-md rounded-2xl border border-white/10 bg-[#172235] p-8 shadow-2xl">
+    <div className="flex min-h-screen items-center justify-center bg-[#101713] px-4">
+      <div className="w-full max-w-md rounded-lg border border-[#344238] bg-[#202C24] p-8 shadow-2xl">
         <div className="mb-8 flex flex-col items-center text-center">
-          <div className="mb-4 flex h-14 w-14 items-center justify-center rounded-xl border border-[#C8A96B]/30 bg-[#C8A96B]/15 text-[#C8A96B]">
+          <div className="mb-4 flex h-14 w-14 items-center justify-center rounded-lg border border-[#79845A]/30 bg-[#79845A]/15 text-[#79845A]">
             <Shield className="h-7 w-7" />
           </div>
-          <h1 className="text-2xl font-bold tracking-wide text-[#F5F2EB]">
+          <h1 className="text-2xl font-bold tracking-wide text-[#E7EBDD]">
             SAINIK OS
           </h1>
-          <p className="mt-1 text-sm text-[#94A3B8]">
+          <p className="mt-1 text-sm text-[#A7B09F]">
             Tactical Asset &amp; Command Management Platform
           </p>
         </div>
@@ -44,7 +44,7 @@ export const LoginPage: React.FC = () => {
         {error && (
           <div
             role="alert"
-            className="mb-5 rounded-lg border border-[#EF4444]/40 bg-[#EF4444]/10 px-4 py-3 text-sm text-[#EF4444]"
+            className="mb-5 rounded-lg border border-[#C65B50]/40 bg-[#C65B50]/10 px-4 py-3 text-sm text-[#C65B50]"
           >
             {error}
           </div>
@@ -54,12 +54,12 @@ export const LoginPage: React.FC = () => {
           <div>
             <label
               htmlFor="username"
-              className="mb-1.5 block text-xs font-medium uppercase tracking-wider text-[#94A3B8]"
+              className="mb-1.5 block text-xs font-medium uppercase tracking-wider text-[#A7B09F]"
             >
               Username or Email
             </label>
             <div className="relative">
-              <UserIcon className="pointer-events-none absolute left-3 top-1/2 h-4 w-4 -translate-y-1/2 text-[#94A3B8]" />
+              <UserIcon className="pointer-events-none absolute left-3 top-1/2 h-4 w-4 -translate-y-1/2 text-[#A7B09F]" />
               <input
                 id="username"
                 type="text"
@@ -68,7 +68,7 @@ export const LoginPage: React.FC = () => {
                 value={username}
                 onChange={(e) => setUsername(e.target.value)}
                 placeholder="Enter username or email"
-                className="w-full rounded-lg border border-white/10 bg-[#0B1220] py-2.5 pl-10 pr-3 text-sm text-[#F5F2EB] placeholder-[#94A3B8]/50 focus:border-[#C8A96B] focus:outline-none"
+                className="w-full rounded-lg border border-[#344238] bg-[#101713] py-2.5 pl-10 pr-3 text-sm text-[#E7EBDD] placeholder-[#A7B09F]/50 focus:border-[#79845A] focus:outline-none"
               />
             </div>
           </div>
@@ -76,12 +76,12 @@ export const LoginPage: React.FC = () => {
           <div>
             <label
               htmlFor="password"
-              className="mb-1.5 block text-xs font-medium uppercase tracking-wider text-[#94A3B8]"
+              className="mb-1.5 block text-xs font-medium uppercase tracking-wider text-[#A7B09F]"
             >
               Password
             </label>
             <div className="relative">
-              <Lock className="pointer-events-none absolute left-3 top-1/2 h-4 w-4 -translate-y-1/2 text-[#94A3B8]" />
+              <Lock className="pointer-events-none absolute left-3 top-1/2 h-4 w-4 -translate-y-1/2 text-[#A7B09F]" />
               <input
                 id="password"
                 type="password"
@@ -90,7 +90,7 @@ export const LoginPage: React.FC = () => {
                 value={password}
                 onChange={(e) => setPassword(e.target.value)}
                 placeholder="Enter password"
-                className="w-full rounded-lg border border-white/10 bg-[#0B1220] py-2.5 pl-10 pr-3 text-sm text-[#F5F2EB] placeholder-[#94A3B8]/50 focus:border-[#C8A96B] focus:outline-none"
+                className="w-full rounded-lg border border-[#344238] bg-[#101713] py-2.5 pl-10 pr-3 text-sm text-[#E7EBDD] placeholder-[#A7B09F]/50 focus:border-[#79845A] focus:outline-none"
               />
             </div>
           </div>
@@ -98,13 +98,13 @@ export const LoginPage: React.FC = () => {
           <button
             type="submit"
             disabled={submitting}
-            className="mt-2 flex w-full items-center justify-center rounded-lg bg-[#C8A96B] px-4 py-2.5 text-sm font-semibold text-[#0B1220] transition hover:bg-[#D6BA82] disabled:opacity-60"
+            className="mt-2 flex w-full items-center justify-center rounded-lg bg-[#79845A] px-4 py-2.5 text-sm font-semibold text-[#101713] transition hover:bg-[#D6BA82] disabled:opacity-60"
           >
             {submitting ? "Authenticating..." : "Sign In to Command"}
           </button>
         </form>
 
-        <p className="mt-6 text-center text-xs text-[#94A3B8]">
+        <p className="mt-6 text-center text-xs text-[#A7B09F]">
           Authorized personnel only. Contact your unit administrator for access
           credentials.
         </p>

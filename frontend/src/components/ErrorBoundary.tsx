@@ -24,16 +24,16 @@ export class ErrorBoundary extends React.Component<
   render() {
     if (this.state.hasError) {
       return (
-        <div className="flex min-h-screen items-center justify-center bg-[#0B1220] p-6 text-[#F5F2EB]">
-          <div className="max-w-md rounded-2xl border border-[#EF4444]/40 bg-[#172235] p-6 text-center shadow-2xl">
-            <h1 className="text-lg font-semibold text-[#EF4444]">
+        <div className="flex min-h-screen items-center justify-center bg-[#101713] p-6 text-[#E7EBDD]">
+          <div className="max-w-md rounded-lg border border-[#C65B50]/40 bg-[#202C24] p-6 text-center shadow-2xl">
+            <h1 className="text-lg font-semibold text-[#C65B50]">
               SAINIK OS UI Recovery
             </h1>
-            <p className="mt-2 text-sm text-[#94A3B8]">{this.state.message}</p>
+            <p className="mt-2 text-sm text-[#A7B09F]">{this.state.message}</p>
             <button
               type="button"
               onClick={() => window.location.reload()}
-              className="mt-4 rounded-lg bg-[#C8A96B] px-4 py-2 text-sm font-semibold text-[#0B1220] hover:bg-[#D6BA82]"
+              className="mt-4 rounded-lg bg-[#79845A] px-4 py-2 text-sm font-semibold text-[#101713] hover:bg-[#D6BA82]"
             >
               Reload Application
             </button>

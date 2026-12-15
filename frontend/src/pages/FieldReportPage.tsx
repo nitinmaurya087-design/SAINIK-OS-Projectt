@@ -43,10 +43,10 @@ const SEVERITIES: { value: FaultSeverity; label: string; hint: string }[] = [
 ];
 
 const SYNC_BADGE_STYLES: Record<LocalSyncStatus, string> = {
-  PENDING: "border-[#F59E0B]/40 bg-[#F59E0B]/15 text-[#F59E0B]",
-  SYNCING: "border-[#C8A96B]/40 bg-[#C8A96B]/15 text-[#C8A96B]",
-  SYNCED: "border-[#22C55E]/40 bg-[#22C55E]/15 text-[#22C55E]",
-  FAILED: "border-[#EF4444]/40 bg-[#EF4444]/15 text-[#EF4444]",
+  PENDING: "border-[#D5A441]/40 bg-[#D5A441]/15 text-[#D5A441]",
+  SYNCING: "border-[#79845A]/40 bg-[#79845A]/15 text-[#79845A]",
+  SYNCED: "border-[#526B45]/40 bg-[#526B45]/15 text-[#526B45]",
+  FAILED: "border-[#C65B50]/40 bg-[#C65B50]/15 text-[#C65B50]",
   CONFLICT: "border-orange-500/40 bg-orange-500/15 text-orange-400",
 };
 
@@ -523,10 +523,10 @@ export const FieldReportPage: React.FC = () => {
       {/* Header + Network / Sync Bar */}
       <div className="flex flex-col gap-3 sm:flex-row sm:items-center sm:justify-between">
         <div>
-          <h1 className="text-xl font-semibold text-[#F5F2EB] sm:text-2xl">
+          <h1 className="text-xl font-semibold text-[#E7EBDD] sm:text-2xl">
             Technician Field Reporting
           </h1>
-          <p className="mt-0.5 text-sm text-[#94A3B8]">
+          <p className="mt-0.5 text-sm text-[#A7B09F]">
             Offline-first fault reporting with atomic IndexedDB outbox sync
           </p>
         </div>
@@ -535,8 +535,8 @@ export const FieldReportPage: React.FC = () => {
           <span
             className={`inline-flex items-center gap-1.5 rounded-full border px-3 py-1 text-xs font-semibold ${
               online
-                ? "border-[#22C55E]/40 bg-[#22C55E]/15 text-[#22C55E]"
-                : "border-[#F59E0B]/40 bg-[#F59E0B]/15 text-[#F59E0B]"
+                ? "border-[#526B45]/40 bg-[#526B45]/15 text-[#526B45]"
+                : "border-[#D5A441]/40 bg-[#D5A441]/15 text-[#D5A441]"
             }`}
           >
             {online ? (
@@ -547,30 +547,30 @@ export const FieldReportPage: React.FC = () => {
             {online ? "ONLINE" : "OFFLINE"}
           </span>
 
-          <div className="hidden items-center gap-1.5 rounded-lg border border-white/10 bg-[#172235] px-3 py-1 text-xs text-[#94A3B8] sm:flex">
-            <Wrench className="h-3.5 w-3.5 text-[#C8A96B]" />
+          <div className="hidden items-center gap-1.5 rounded-lg border border-[#344238] bg-[#202C24] px-3 py-1 text-xs text-[#A7B09F] sm:flex">
+            <Wrench className="h-3.5 w-3.5 text-[#79845A]" />
             <span>{user?.full_name}</span>
           </div>
         </div>
       </div>
 
       {/* Sync Status Strip */}
-      <div className="flex flex-col gap-3 rounded-xl border border-white/10 bg-[#172235] p-4 sm:flex-row sm:items-center sm:justify-between">
+      <div className="flex flex-col gap-3 rounded-lg border border-[#344238] bg-[#202C24] p-4 sm:flex-row sm:items-center sm:justify-between">
         <div className="flex flex-wrap items-center gap-3 text-xs">
-          <span className="rounded-md bg-[#0B1220] px-2.5 py-1 font-mono text-[#F59E0B]">
+          <span className="rounded-md bg-[#101713] px-2.5 py-1 font-mono text-[#D5A441]">
             Pending: {syncStats.pending}
           </span>
           {syncStats.failed > 0 && (
-            <span className="rounded-md bg-[#0B1220] px-2.5 py-1 font-mono text-[#EF4444]">
+            <span className="rounded-md bg-[#101713] px-2.5 py-1 font-mono text-[#C65B50]">
               Failed: {syncStats.failed}
             </span>
           )}
           {syncStats.conflict > 0 && (
-            <span className="rounded-md bg-[#0B1220] px-2.5 py-1 font-mono text-orange-400">
+            <span className="rounded-md bg-[#101713] px-2.5 py-1 font-mono text-orange-400">
               Conflicts: {syncStats.conflict}
             </span>
           )}
-          <span className="flex items-center gap-1 text-[#94A3B8]">
+          <span className="flex items-center gap-1 text-[#A7B09F]">
             <Clock className="h-3.5 w-3.5" />
             {syncStats.lastSuccessAt
               ? `Last sync: ${new Date(syncStats.lastSuccessAt).toLocaleTimeString()}`
@@ -582,7 +582,7 @@ export const FieldReportPage: React.FC = () => {
           type="button"
           disabled={!online || isSyncing}
           onClick={handleManualSync}
-          className="inline-flex items-center justify-center gap-1.5 rounded-lg border border-[#C8A96B]/40 bg-[#C8A96B]/10 px-3 py-1.5 text-xs font-semibold text-[#C8A96B] transition hover:bg-[#C8A96B]/20 disabled:opacity-50"
+          className="inline-flex items-center justify-center gap-1.5 rounded-lg border border-[#79845A]/40 bg-[#79845A]/10 px-3 py-1.5 text-xs font-semibold text-[#79845A] transition hover:bg-[#79845A]/20 disabled:opacity-50"
         >
           <RefreshCw className={`h-3.5 w-3.5 ${isSyncing ? "animate-spin" : ""}`} />
           {isSyncing ? "Syncing..." : "Sync Now"}
@@ -590,7 +590,7 @@ export const FieldReportPage: React.FC = () => {
       </div>
 
       {loadError && (
-        <div className="rounded-xl border border-[#EF4444]/40 bg-[#EF4444]/10 p-4 text-sm text-[#EF4444]">
+        <div className="rounded-lg border border-[#C65B50]/40 bg-[#C65B50]/10 p-4 text-sm text-[#C65B50]">
           {loadError}
         </div>
       )}
@@ -598,11 +598,11 @@ export const FieldReportPage: React.FC = () => {
       {statusNotice && (
         <div
           role="status"
-          className={`flex items-start gap-3 rounded-xl border p-4 text-sm ${
+          className={`flex items-start gap-3 rounded-lg border p-4 text-sm ${
             statusNotice.variant === "success"
-              ? "border-[#22C55E]/40 bg-[#22C55E]/10 text-[#22C55E]"
+              ? "border-[#526B45]/40 bg-[#526B45]/10 text-[#526B45]"
               : statusNotice.variant === "offline"
-              ? "border-[#F59E0B]/40 bg-[#F59E0B]/10 text-[#F59E0B]"
+              ? "border-[#D5A441]/40 bg-[#D5A441]/10 text-[#D5A441]"
               : "border-orange-500/40 bg-orange-500/10 text-orange-400"
           }`}
         >
@@ -618,7 +618,7 @@ export const FieldReportPage: React.FC = () => {
       {submitError && (
         <div
           role="alert"
-          className="flex items-start gap-3 rounded-xl border border-[#EF4444]/40 bg-[#EF4444]/10 p-4 text-sm text-[#EF4444]"
+          className="flex items-start gap-3 rounded-lg border border-[#C65B50]/40 bg-[#C65B50]/10 p-4 text-sm text-[#C65B50]"
         >
           <AlertCircle className="mt-0.5 h-5 w-5 shrink-0" />
           <span>{submitError}</span>
@@ -628,17 +628,17 @@ export const FieldReportPage: React.FC = () => {
       {/* Fault Form */}
       <form
         onSubmit={handleSubmit}
-        className="space-y-5 rounded-2xl border border-white/10 bg-[#172235] p-5 sm:p-6"
+        className="space-y-5 rounded-lg border border-[#344238] bg-[#202C24] p-5 sm:p-6"
       >
         <div>
           <label
             htmlFor="field-asset"
-            className="mb-1.5 block text-xs font-medium uppercase tracking-wider text-[#94A3B8]"
+            className="mb-1.5 block text-xs font-medium uppercase tracking-wider text-[#A7B09F]"
           >
             Select Asset
           </label>
           {loadingAssets ? (
-            <div className="rounded-lg border border-white/10 bg-[#0B1220] px-3 py-3 text-sm text-[#94A3B8]">
+            <div className="rounded-lg border border-[#344238] bg-[#101713] px-3 py-3 text-sm text-[#A7B09F]">
               Loading permitted assets...
             </div>
           ) : (
@@ -647,7 +647,7 @@ export const FieldReportPage: React.FC = () => {
               required
               value={assetId}
               onChange={(e) => setAssetId(e.target.value)}
-              className="w-full rounded-lg border border-white/10 bg-[#0B1220] px-3 py-3 text-sm text-[#F5F2EB] focus:border-[#C8A96B] focus:outline-none"
+              className="w-full rounded-lg border border-[#344238] bg-[#101713] px-3 py-3 text-sm text-[#E7EBDD] focus:border-[#79845A] focus:outline-none"
             >
               {assets.map((asset) => (
                 <option key={asset.id} value={asset.id}>
@@ -663,12 +663,12 @@ export const FieldReportPage: React.FC = () => {
               onChange={(e) => setQrInput(e.target.value)}
               placeholder="Scan/paste QR payload or enter code (e.g. SNK-04)"
               aria-label="Asset QR or code lookup"
-              className="min-w-[180px] flex-1 rounded-lg border border-white/10 bg-[#0B1220] px-3 py-1.5 text-xs text-[#F5F2EB] placeholder-[#94A3B8]/50"
+              className="min-w-[180px] flex-1 rounded-lg border border-[#344238] bg-[#101713] px-3 py-1.5 text-xs text-[#E7EBDD] placeholder-[#A7B09F]/50"
             />
             <button
               type="button"
               onClick={handleQrApply}
-              className="inline-flex items-center gap-1 rounded-lg border border-white/10 bg-[#0B1220] px-3 py-1.5 text-xs text-[#C8A96B] hover:border-[#C8A96B]/40"
+              className="inline-flex items-center gap-1 rounded-lg border border-[#344238] bg-[#101713] px-3 py-1.5 text-xs text-[#79845A] hover:border-[#79845A]/40"
             >
               <QrCode className="h-3.5 w-3.5" />
               Select
@@ -676,16 +676,16 @@ export const FieldReportPage: React.FC = () => {
             <button
               type="button"
               onClick={() => (scannerOpen ? stopCameraScanner() : void startCameraScanner())}
-              className="inline-flex items-center gap-1 rounded-lg border border-white/10 bg-[#0B1220] px-3 py-1.5 text-xs text-[#F5F2EB] hover:border-[#C8A96B]/40"
+              className="inline-flex items-center gap-1 rounded-lg border border-[#344238] bg-[#101713] px-3 py-1.5 text-xs text-[#E7EBDD] hover:border-[#79845A]/40"
             >
-              <Camera className="h-3.5 w-3.5 text-[#C8A96B]" />
+              <Camera className="h-3.5 w-3.5 text-[#79845A]" />
               {scannerOpen ? "Stop Camera" : "Scan QR"}
             </button>
           </div>
           {scannerOpen && (
-            <div className="mt-2 rounded-lg border border-white/10 bg-[#0B1220] p-3">
+            <div className="mt-2 rounded-lg border border-[#344238] bg-[#101713] p-3">
               <div className="mb-2 flex items-center justify-between text-xs">
-                <span className="font-medium text-[#C8A96B]">Live QR Camera Scanner</span>
+                <span className="font-medium text-[#79845A]">Live QR Camera Scanner</span>
                 <div className="flex gap-2">
                   <button
                     type="button"
@@ -694,14 +694,14 @@ export const FieldReportPage: React.FC = () => {
                       setScannerFacing(next);
                       void startCameraScanner(next);
                     }}
-                    className="rounded border border-white/10 px-2 py-0.5 text-[10px] text-[#94A3B8]"
+                    className="rounded border border-[#344238] px-2 py-0.5 text-[10px] text-[#A7B09F]"
                   >
                     Switch Camera
                   </button>
                   <button
                     type="button"
                     onClick={stopCameraScanner}
-                    className="rounded border border-white/10 px-2 py-0.5 text-[10px] text-[#EF4444]"
+                    className="rounded border border-[#344238] px-2 py-0.5 text-[10px] text-[#C65B50]"
                   >
                     Close
                   </button>
@@ -714,13 +714,13 @@ export const FieldReportPage: React.FC = () => {
                 className="max-h-56 w-full rounded bg-black object-cover"
               />
               {scannerError && (
-                <p className="mt-2 text-xs text-[#F59E0B]">{scannerError}</p>
+                <p className="mt-2 text-xs text-[#D5A441]">{scannerError}</p>
               )}
             </div>
           )}
           {selectedAsset && (
-            <div className="mt-2.5 flex flex-wrap items-center justify-between gap-2 rounded-lg border border-white/5 bg-[#0B1220]/70 px-3 py-2 text-xs">
-              <span className="text-[#94A3B8]">
+            <div className="mt-2.5 flex flex-wrap items-center justify-between gap-2 rounded-lg border border-white/5 bg-[#101713]/70 px-3 py-2 text-xs">
+              <span className="text-[#A7B09F]">
                 {selectedAsset.asset_type} • {selectedAsset.unit_name} (v
                 {selectedAsset.version ?? 1})
               </span>
@@ -732,7 +732,7 @@ export const FieldReportPage: React.FC = () => {
         <div>
           <label
             htmlFor="fault-title"
-            className="mb-1.5 block text-xs font-medium uppercase tracking-wider text-[#94A3B8]"
+            className="mb-1.5 block text-xs font-medium uppercase tracking-wider text-[#A7B09F]"
           >
             Fault Title
           </label>
@@ -745,12 +745,12 @@ export const FieldReportPage: React.FC = () => {
             value={title}
             onChange={(e) => setTitle(e.target.value)}
             placeholder="e.g., Coolant Temperature Spike"
-            className="w-full rounded-lg border border-white/10 bg-[#0B1220] px-3 py-3 text-sm text-[#F5F2EB] placeholder-[#94A3B8]/50 focus:border-[#C8A96B] focus:outline-none"
+            className="w-full rounded-lg border border-[#344238] bg-[#101713] px-3 py-3 text-sm text-[#E7EBDD] placeholder-[#A7B09F]/50 focus:border-[#79845A] focus:outline-none"
           />
         </div>
 
         <div>
-          <label className="mb-2 block text-xs font-medium uppercase tracking-wider text-[#94A3B8]">
+          <label className="mb-2 block text-xs font-medium uppercase tracking-wider text-[#A7B09F]">
             Severity Level
           </label>
           <div className="grid grid-cols-2 gap-2.5 sm:grid-cols-4">
@@ -763,8 +763,8 @@ export const FieldReportPage: React.FC = () => {
                   onClick={() => setSeverity(item.value)}
                   className={`rounded-lg border px-3 py-2.5 text-left transition ${
                     active
-                      ? "border-[#C8A96B] bg-[#C8A96B]/15 text-[#F5F2EB]"
-                      : "border-white/10 bg-[#0B1220] text-[#94A3B8] hover:border-white/25"
+                      ? "border-[#79845A] bg-[#79845A]/15 text-[#E7EBDD]"
+                      : "border-[#344238] bg-[#101713] text-[#A7B09F] hover:border-white/25"
                   }`}
                 >
                   <p className="text-xs font-semibold uppercase">{item.label}</p>
@@ -781,7 +781,7 @@ export const FieldReportPage: React.FC = () => {
           <div className="mb-1.5 flex items-center justify-between gap-2">
             <label
               htmlFor="fault-description"
-              className="block text-xs font-medium uppercase tracking-wider text-[#94A3B8]"
+              className="block text-xs font-medium uppercase tracking-wider text-[#A7B09F]"
             >
               Diagnostic Description
             </label>
@@ -790,7 +790,7 @@ export const FieldReportPage: React.FC = () => {
                 value={voiceLang}
                 onChange={(e) => setVoiceLang(e.target.value as "en-IN" | "hi-IN")}
                 aria-label="Voice language"
-                className="rounded border border-white/10 bg-[#0B1220] px-2 py-0.5 text-[10px] text-[#94A3B8]"
+                className="rounded border border-[#344238] bg-[#101713] px-2 py-0.5 text-[10px] text-[#A7B09F]"
               >
                 <option value="en-IN">English (IN)</option>
                 <option value="hi-IN">Hinglish / Hindi</option>
@@ -800,8 +800,8 @@ export const FieldReportPage: React.FC = () => {
                 onClick={handleVoiceToggle}
                 className={`inline-flex items-center gap-1 rounded border px-2 py-0.5 text-[10px] font-medium ${
                   listening
-                    ? "border-[#EF4444]/40 bg-[#EF4444]/15 text-[#EF4444]"
-                    : "border-white/10 bg-[#0B1220] text-[#C8A96B]"
+                    ? "border-[#C65B50]/40 bg-[#C65B50]/15 text-[#C65B50]"
+                    : "border-[#344238] bg-[#101713] text-[#79845A]"
                 }`}
               >
                 {listening ? <MicOff className="h-3 w-3" /> : <Mic className="h-3 w-3" />}
@@ -818,17 +818,17 @@ export const FieldReportPage: React.FC = () => {
             value={description}
             onChange={(e) => setDescription(e.target.value)}
             placeholder="Describe observed symptoms, fault codes, or required replacement parts..."
-            className="w-full rounded-lg border border-white/10 bg-[#0B1220] px-3 py-2.5 text-sm text-[#F5F2EB] placeholder-[#94A3B8]/50 focus:border-[#C8A96B] focus:outline-none"
+            className="w-full rounded-lg border border-[#344238] bg-[#101713] px-3 py-2.5 text-sm text-[#E7EBDD] placeholder-[#A7B09F]/50 focus:border-[#79845A] focus:outline-none"
           />
           {voiceError && (
-            <p className="mt-1.5 text-xs text-[#F59E0B]">{voiceError}</p>
+            <p className="mt-1.5 text-xs text-[#D5A441]">{voiceError}</p>
           )}
         </div>
 
         {/* Optional Photo Attachment (Offline-Capable Queue) */}
-        <div className="rounded-lg border border-white/10 bg-[#0B1220]/60 p-3">
+        <div className="rounded-lg border border-[#344238] bg-[#101713]/60 p-3">
           <div className="flex flex-wrap items-center justify-between gap-2">
-            <label className="inline-flex cursor-pointer items-center gap-1.5 text-xs font-medium text-[#C8A96B]">
+            <label className="inline-flex cursor-pointer items-center gap-1.5 text-xs font-medium text-[#79845A]">
               <Camera className="h-3.5 w-3.5" />
               <span>Attach Photo (Optional, JPEG/PNG/WebP, max 5MB)</span>
               <input
@@ -839,13 +839,13 @@ export const FieldReportPage: React.FC = () => {
               />
             </label>
             {queuedPhotoCount > 0 && (
-              <span className="font-mono text-[10px] text-[#F59E0B]">
+              <span className="font-mono text-[10px] text-[#D5A441]">
                 {queuedPhotoCount} photo(s) queued
               </span>
             )}
           </div>
           {pendingPhoto && (
-            <div className="mt-2 flex items-center gap-3 text-xs text-[#94A3B8]">
+            <div className="mt-2 flex items-center gap-3 text-xs text-[#A7B09F]">
               <img
                 src={pendingPhoto.dataUrl}
                 alt="Fault attachment preview"
@@ -855,7 +855,7 @@ export const FieldReportPage: React.FC = () => {
               <button
                 type="button"
                 onClick={() => setPendingPhoto(null)}
-                className="text-[#EF4444] hover:underline"
+                className="text-[#C65B50] hover:underline"
               >
                 Remove
               </button>
@@ -866,7 +866,7 @@ export const FieldReportPage: React.FC = () => {
         <button
           type="submit"
           disabled={submitting || loadingAssets || !assetId}
-          className="flex w-full items-center justify-center gap-2 rounded-lg bg-[#C8A96B] px-4 py-3 text-sm font-semibold text-[#0B1220] transition hover:bg-[#D6BA82] disabled:opacity-60"
+          className="flex w-full items-center justify-center gap-2 rounded-lg bg-[#79845A] px-4 py-3 text-sm font-semibold text-[#101713] transition hover:bg-[#D6BA82] disabled:opacity-60"
         >
           <Send className="h-4 w-4" />
           {submitting
@@ -878,18 +878,18 @@ export const FieldReportPage: React.FC = () => {
       </form>
 
       {/* Local Report History */}
-      <div className="rounded-2xl border border-white/10 bg-[#172235] p-5">
+      <div className="rounded-lg border border-[#344238] bg-[#202C24] p-5">
         <div className="mb-4 flex items-center justify-between">
-          <h2 className="text-sm font-semibold uppercase tracking-wider text-[#C8A96B]">
+          <h2 className="text-sm font-semibold uppercase tracking-wider text-[#79845A]">
             Local Report History &amp; Outbox
           </h2>
-          <span className="font-mono text-xs text-[#94A3B8]">
+          <span className="font-mono text-xs text-[#A7B09F]">
             {localFaults.length} stored
           </span>
         </div>
 
         {localFaults.length === 0 ? (
-          <p className="py-6 text-center text-sm text-[#94A3B8]">
+          <p className="py-6 text-center text-sm text-[#A7B09F]">
             No local reports recorded on this device yet.
           </p>
         ) : (
@@ -900,19 +900,19 @@ export const FieldReportPage: React.FC = () => {
               return (
                 <div
                   key={lf.local_id}
-                  className="rounded-xl border border-white/10 bg-[#0B1220]/70 p-4"
+                  className="rounded-lg border border-[#344238] bg-[#101713]/70 p-4"
                 >
                   <div className="flex flex-wrap items-start justify-between gap-2">
                     <div>
                       <div className="flex items-center gap-2">
-                        <span className="font-mono text-xs font-semibold text-[#C8A96B]">
+                        <span className="font-mono text-xs font-semibold text-[#79845A]">
                           {lf.asset_code || `Asset #${lf.asset_id}`}
                         </span>
-                        <span className="text-sm font-medium text-[#F5F2EB]">
+                        <span className="text-sm font-medium text-[#E7EBDD]">
                           {lf.title}
                         </span>
                       </div>
-                      <p className="mt-1 text-xs text-[#94A3B8]">
+                      <p className="mt-1 text-xs text-[#A7B09F]">
                         {new Date(lf.created_at).toLocaleString()}
                         {lf.server_id ? ` • Server #${lf.server_id}` : ""}
                         {op ? ` • op: ${op.op_id.slice(0, 8)}` : ""}
@@ -932,7 +932,7 @@ export const FieldReportPage: React.FC = () => {
                   </div>
 
                   {lf.last_sync_error && (
-                    <p className="mt-2 text-xs text-[#EF4444]">
+                    <p className="mt-2 text-xs text-[#C65B50]">
                       {lf.last_sync_error}
                     </p>
                   )}
@@ -957,7 +957,7 @@ export const FieldReportPage: React.FC = () => {
                           <button
                             type="button"
                             onClick={() => handleRetryOp(op, true)}
-                            className="rounded-lg border border-[#C8A96B]/40 bg-[#C8A96B]/15 px-3 py-1.5 text-xs font-medium text-[#C8A96B] hover:bg-[#C8A96B]/25"
+                            className="rounded-lg border border-[#79845A]/40 bg-[#79845A]/15 px-3 py-1.5 text-xs font-medium text-[#79845A] hover:bg-[#79845A]/25"
                           >
                             Retry with Server v{conflict.server_version}
                           </button>
@@ -967,7 +967,7 @@ export const FieldReportPage: React.FC = () => {
                               await acceptServerState(op);
                               await Promise.all([loadLocalHistory(), refreshSyncStats()]);
                             }}
-                            className="rounded-lg border border-white/10 bg-[#172235] px-3 py-1.5 text-xs font-medium text-[#94A3B8] hover:text-[#F5F2EB]"
+                            className="rounded-lg border border-[#344238] bg-[#202C24] px-3 py-1.5 text-xs font-medium text-[#A7B09F] hover:text-[#E7EBDD]"
                           >
                             Accept Server State
                           </button>
@@ -976,7 +976,7 @@ export const FieldReportPage: React.FC = () => {
                         <button
                           type="button"
                           onClick={() => handleRetryOp(op, false)}
-                          className="rounded-lg border border-[#C8A96B]/40 bg-[#C8A96B]/15 px-3 py-1.5 text-xs font-medium text-[#C8A96B] hover:bg-[#C8A96B]/25"
+                          className="rounded-lg border border-[#79845A]/40 bg-[#79845A]/15 px-3 py-1.5 text-xs font-medium text-[#79845A] hover:bg-[#79845A]/25"
                         >
                           Retry Now
                         </button>

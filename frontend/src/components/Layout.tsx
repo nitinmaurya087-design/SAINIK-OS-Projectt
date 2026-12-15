@@ -47,7 +47,7 @@ export const Layout: React.FC = () => {
   };
 
   return (
-    <div className="flex min-h-screen bg-[#0B1220] text-[#F5F2EB]">
+    <div className="flex min-h-screen bg-[#101713] text-[#E7EBDD]">
       {/* Mobile backdrop */}
       {sidebarOpen && (
         <div
@@ -58,20 +58,20 @@ export const Layout: React.FC = () => {
 
       {/* Sidebar */}
       <aside
-        className={`fixed inset-y-0 left-0 z-40 flex w-64 flex-col border-r border-white/10 bg-[#111A2C] transition-transform duration-200 lg:static lg:translate-x-0 ${
+        className={`fixed inset-y-0 left-0 z-40 flex w-64 flex-col border-r border-[#344238] bg-[#19231D] transition-transform duration-200 lg:static lg:translate-x-0 ${
           sidebarOpen ? "translate-x-0" : "-translate-x-full"
         }`}
       >
-        <div className="flex h-16 items-center justify-between border-b border-white/10 px-5">
+        <div className="flex h-16 items-center justify-between border-b border-[#344238] px-5">
           <div className="flex items-center gap-2.5">
-            <div className="flex h-9 w-9 items-center justify-center rounded-lg bg-[#C8A96B]/15 text-[#C8A96B]">
+            <div className="flex h-9 w-9 items-center justify-center rounded-lg bg-[#79845A]/15 text-[#79845A]">
               <Shield className="h-5 w-5" />
             </div>
             <div>
-              <p className="text-sm font-semibold tracking-wider text-[#F5F2EB]">
+              <p className="text-sm font-semibold tracking-wider text-[#E7EBDD]">
                 SAINIK OS
               </p>
-              <p className="text-[11px] uppercase tracking-widest text-[#94A3B8]">
+              <p className="text-[11px] uppercase tracking-widest text-[#A7B09F]">
                 Command Suite
               </p>
             </div>
@@ -79,7 +79,7 @@ export const Layout: React.FC = () => {
           <button
             type="button"
             onClick={() => setSidebarOpen(false)}
-            className="rounded p-1 text-[#94A3B8] hover:bg-white/5 lg:hidden"
+            className="rounded p-1 text-[#A7B09F] hover:bg-white/5 lg:hidden"
             aria-label="Close sidebar"
           >
             <X className="h-5 w-5" />
@@ -98,8 +98,8 @@ export const Layout: React.FC = () => {
                 className={({ isActive }) =>
                   `flex items-center gap-3 rounded-lg px-3 py-2.5 text-sm font-medium transition-colors ${
                     isActive
-                      ? "bg-[#C8A96B]/15 text-[#C8A96B] border border-[#C8A96B]/30"
-                      : "text-[#94A3B8] hover:bg-white/5 hover:text-[#F5F2EB] border border-transparent"
+                      ? "bg-[#79845A]/15 text-[#79845A] border border-[#79845A]/30"
+                      : "text-[#A7B09F] hover:bg-white/5 hover:text-[#E7EBDD] border border-transparent"
                   }`
                 }
               >
@@ -110,16 +110,16 @@ export const Layout: React.FC = () => {
           })}
         </nav>
 
-        <div className="border-t border-white/10 p-4">
-          <div className="rounded-lg bg-[#172235] p-3">
-            <p className="truncate text-sm font-medium text-[#F5F2EB]">
+        <div className="border-t border-[#344238] p-4">
+          <div className="rounded-lg bg-[#202C24] p-3">
+            <p className="truncate text-sm font-medium text-[#E7EBDD]">
               {user?.full_name}
             </p>
             <div className="mt-1 flex items-center justify-between">
-              <span className="text-xs capitalize text-[#C8A96B]">
+              <span className="text-xs capitalize text-[#79845A]">
                 {user?.role}
               </span>
-              <span className="font-mono text-[11px] text-[#94A3B8]">
+              <span className="font-mono text-[11px] text-[#A7B09F]">
                 @{user?.username}
               </span>
             </div>
@@ -127,7 +127,7 @@ export const Layout: React.FC = () => {
           <button
             type="button"
             onClick={handleLogout}
-            className="mt-3 flex w-full items-center justify-center gap-2 rounded-lg border border-white/10 bg-white/5 px-3 py-2 text-xs font-medium text-[#94A3B8] transition hover:border-[#EF4444]/40 hover:bg-[#EF4444]/10 hover:text-[#EF4444]"
+            className="mt-3 flex w-full items-center justify-center gap-2 rounded-lg border border-[#344238] bg-white/5 px-3 py-2 text-xs font-medium text-[#A7B09F] transition hover:border-[#C65B50]/40 hover:bg-[#C65B50]/10 hover:text-[#C65B50]"
           >
             <LogOut className="h-3.5 w-3.5" />
             Sign Out
@@ -137,12 +137,12 @@ export const Layout: React.FC = () => {
 
       {/* Main Content */}
       <div className="flex min-w-0 flex-1 flex-col">
-        <header className="sticky top-0 z-20 flex h-16 items-center justify-between border-b border-white/10 bg-[#0B1220]/90 px-4 backdrop-blur sm:px-6">
+        <header className="sticky top-0 z-20 flex h-16 items-center justify-between border-b border-[#344238] bg-[#101713]/90 px-4 backdrop-blur sm:px-6">
           <div className="flex items-center gap-3">
             <button
               type="button"
               onClick={() => setSidebarOpen(true)}
-              className="rounded-lg border border-white/10 p-2 text-[#94A3B8] hover:bg-white/5 lg:hidden"
+              className="rounded-lg border border-[#344238] p-2 text-[#A7B09F] hover:bg-white/5 lg:hidden"
               aria-label="Open menu"
             >
               <Menu className="h-5 w-5" />
@@ -150,16 +150,16 @@ export const Layout: React.FC = () => {
             <div className="hidden items-center gap-2.5 sm:flex">
               <span
                 className={`h-2 w-2 rounded-full ${
-                  online ? "bg-[#22C55E]" : "bg-[#F59E0B]"
+                  online ? "bg-[#526B45]" : "bg-[#D5A441]"
                 }`}
               />
-              <span className="text-xs font-medium tracking-wide text-[#94A3B8]">
+              <span className="text-xs font-medium tracking-wide text-[#A7B09F]">
                 {online
                   ? "SECTOR-7 TELEMETRY LINK ACTIVE"
                   : "OFFLINE — LOCAL QUEUE ACTIVE"}
               </span>
               {syncStats.pending > 0 && (
-                <span className="rounded-full border border-[#F59E0B]/40 bg-[#F59E0B]/15 px-2 py-0.5 font-mono text-[10px] font-semibold text-[#F59E0B]">
+                <span className="rounded-full border border-[#D5A441]/40 bg-[#D5A441]/15 px-2 py-0.5 font-mono text-[10px] font-semibold text-[#D5A441]">
                   {syncStats.pending} PENDING
                 </span>
               )}
@@ -173,33 +173,33 @@ export const Layout: React.FC = () => {
                 setNotifOpen((o) => !o);
                 markAllRead();
               }}
-              className="relative rounded-lg border border-white/10 bg-[#172235] p-2 text-[#94A3B8] hover:text-[#F5F2EB]"
+              className="relative rounded-lg border border-[#344238] bg-[#202C24] p-2 text-[#A7B09F] hover:text-[#E7EBDD]"
               aria-label="Notifications"
             >
               <Bell className="h-4 w-4" />
               {unreadCount > 0 && (
-                <span className="absolute -right-1 -top-1 flex h-4 min-w-[16px] items-center justify-center rounded-full bg-[#EF4444] px-1 text-[10px] font-bold text-white">
+                <span className="absolute -right-1 -top-1 flex h-4 min-w-[16px] items-center justify-center rounded-full bg-[#C65B50] px-1 text-[10px] font-bold text-white">
                   {unreadCount}
                 </span>
               )}
             </button>
 
             {notifOpen && (
-              <div className="absolute right-0 top-12 z-50 w-80 rounded-xl border border-white/10 bg-[#172235] p-3 shadow-2xl">
-                <div className="mb-2 flex items-center justify-between border-b border-white/10 pb-2">
-                  <span className="text-xs font-semibold uppercase tracking-wider text-[#C8A96B]">
+              <div className="absolute right-0 top-12 z-50 w-80 rounded-lg border border-[#344238] bg-[#202C24] p-3 shadow-2xl">
+                <div className="mb-2 flex items-center justify-between border-b border-[#344238] pb-2">
+                  <span className="text-xs font-semibold uppercase tracking-wider text-[#79845A]">
                     Recent Fault Alerts
                   </span>
                   <button
                     type="button"
                     onClick={() => setNotifOpen(false)}
-                    className="text-xs text-[#94A3B8] hover:text-[#F5F2EB]"
+                    className="text-xs text-[#A7B09F] hover:text-[#E7EBDD]"
                   >
                     Close
                   </button>
                 </div>
                 {recentFaults.length === 0 ? (
-                  <p className="py-4 text-center text-xs text-[#94A3B8]">
+                  <p className="py-4 text-center text-xs text-[#A7B09F]">
                     No recent faults reported.
                   </p>
                 ) : (
@@ -207,18 +207,18 @@ export const Layout: React.FC = () => {
                     {recentFaults.slice(0, 6).map((f) => (
                       <li
                         key={f.id}
-                        className="rounded-lg border border-white/5 bg-[#0B1220]/70 p-2.5"
+                        className="rounded-lg border border-white/5 bg-[#101713]/70 p-2.5"
                       >
                         <div className="flex items-center justify-between gap-2">
-                          <span className="font-mono text-xs font-semibold text-[#C8A96B]">
+                          <span className="font-mono text-xs font-semibold text-[#79845A]">
                             {f.asset_code}
                           </span>
                           <StatusBadge value={f.severity} />
                         </div>
-                        <p className="mt-1 truncate text-xs font-medium text-[#F5F2EB]">
+                        <p className="mt-1 truncate text-xs font-medium text-[#E7EBDD]">
                           {f.title}
                         </p>
-                        <p className="mt-0.5 text-[11px] text-[#94A3B8]">
+                        <p className="mt-0.5 text-[11px] text-[#A7B09F]">
                           By {f.reported_by_name}
                         </p>
                       </li>

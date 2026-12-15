@@ -78,31 +78,31 @@ export const FaultsPage: React.FC = () => {
     <div className="space-y-6">
       <div className="flex flex-col gap-3 sm:flex-row sm:items-center sm:justify-between">
         <div>
-          <h1 className="text-xl font-semibold text-[#F5F2EB] sm:text-2xl">
+          <h1 className="text-xl font-semibold text-[#E7EBDD] sm:text-2xl">
             Fault Management
           </h1>
-          <p className="mt-0.5 text-sm text-[#94A3B8]">
+          <p className="mt-0.5 text-sm text-[#A7B09F]">
             Track reported defects, triage severity, and authorize resolution
           </p>
         </div>
         {!isCommander && (
-          <span className="inline-flex items-center rounded-lg border border-white/10 bg-[#172235] px-3 py-1.5 text-xs text-[#94A3B8]">
+          <span className="inline-flex items-center rounded-lg border border-[#344238] bg-[#202C24] px-3 py-1.5 text-xs text-[#A7B09F]">
             Status updates restricted to Commander role
           </span>
         )}
       </div>
 
       {/* Filters */}
-      <div className="grid grid-cols-1 gap-3 rounded-xl border border-white/10 bg-[#172235] p-4 sm:grid-cols-3">
+      <div className="grid grid-cols-1 gap-3 rounded-lg border border-[#344238] bg-[#202C24] p-4 sm:grid-cols-3">
         <div className="relative">
-          <Search className="pointer-events-none absolute left-3 top-1/2 h-4 w-4 -translate-y-1/2 text-[#94A3B8]" />
+          <Search className="pointer-events-none absolute left-3 top-1/2 h-4 w-4 -translate-y-1/2 text-[#A7B09F]" />
           <input
             type="text"
             value={search}
             onChange={(e) => setSearch(e.target.value)}
             placeholder="Search fault, asset, or reporter..."
             aria-label="Search faults"
-            className="w-full rounded-lg border border-white/10 bg-[#0B1220] py-2 pl-9 pr-3 text-sm text-[#F5F2EB] placeholder-[#94A3B8]/60 focus:border-[#C8A96B] focus:outline-none"
+            className="w-full rounded-lg border border-[#344238] bg-[#101713] py-2 pl-9 pr-3 text-sm text-[#E7EBDD] placeholder-[#A7B09F]/60 focus:border-[#79845A] focus:outline-none"
           />
         </div>
 
@@ -110,7 +110,7 @@ export const FaultsPage: React.FC = () => {
           value={severityFilter}
           onChange={(e) => setSeverityFilter(e.target.value)}
           aria-label="Filter by severity"
-          className="rounded-lg border border-white/10 bg-[#0B1220] px-3 py-2 text-sm text-[#F5F2EB] focus:border-[#C8A96B] focus:outline-none"
+          className="rounded-lg border border-[#344238] bg-[#101713] px-3 py-2 text-sm text-[#E7EBDD] focus:border-[#79845A] focus:outline-none"
         >
           <option value="all">All Severities</option>
           <option value="critical">Critical</option>
@@ -123,7 +123,7 @@ export const FaultsPage: React.FC = () => {
           value={statusFilter}
           onChange={(e) => setStatusFilter(e.target.value)}
           aria-label="Filter by fault status"
-          className="rounded-lg border border-white/10 bg-[#0B1220] px-3 py-2 text-sm text-[#F5F2EB] focus:border-[#C8A96B] focus:outline-none"
+          className="rounded-lg border border-[#344238] bg-[#101713] px-3 py-2 text-sm text-[#E7EBDD] focus:border-[#79845A] focus:outline-none"
         >
           <option value="all">All Statuses</option>
           <option value="open">Open</option>
@@ -133,33 +133,33 @@ export const FaultsPage: React.FC = () => {
       </div>
 
       {error && (
-        <div className="rounded-xl border border-[#EF4444]/40 bg-[#EF4444]/10 p-4 text-sm text-[#EF4444]">
+        <div className="rounded-lg border border-[#C65B50]/40 bg-[#C65B50]/10 p-4 text-sm text-[#C65B50]">
           {error}
         </div>
       )}
 
       <div className="grid grid-cols-1 gap-6 xl:grid-cols-3">
         <div
-          className={`overflow-hidden rounded-xl border border-white/10 bg-[#172235] ${
+          className={`overflow-hidden rounded-lg border border-[#344238] bg-[#202C24] ${
             selectedFault ? "xl:col-span-2" : "xl:col-span-3"
           }`}
         >
           {loading ? (
-            <div className="flex h-48 items-center justify-center text-sm text-[#94A3B8]">
+            <div className="flex h-48 items-center justify-center text-sm text-[#A7B09F]">
               Loading fault queue...
             </div>
           ) : faults.length === 0 ? (
             <div className="flex flex-col items-center justify-center py-12 text-center">
-              <AlertOctagon className="mb-2 h-8 w-8 text-[#94A3B8]/50" />
-              <p className="text-sm font-medium text-[#F5F2EB]">No faults found</p>
-              <p className="mt-1 text-xs text-[#94A3B8]">
+              <AlertOctagon className="mb-2 h-8 w-8 text-[#A7B09F]/50" />
+              <p className="text-sm font-medium text-[#E7EBDD]">No faults found</p>
+              <p className="mt-1 text-xs text-[#A7B09F]">
                 No fault reports match your current filters.
               </p>
             </div>
           ) : (
             <div className="overflow-x-auto">
               <table className="w-full min-w-[740px] text-left text-sm">
-                <thead className="border-b border-white/10 bg-[#111A2C] text-xs uppercase tracking-wider text-[#94A3B8]">
+                <thead className="border-b border-[#344238] bg-[#19231D] text-xs uppercase tracking-wider text-[#A7B09F]">
                   <tr>
                     <th className="px-4 py-3 font-medium">ID</th>
                     <th className="px-4 py-3 font-medium">Asset</th>
@@ -178,25 +178,25 @@ export const FaultsPage: React.FC = () => {
                         key={fault.id}
                         onClick={() => setSelectedFault(fault)}
                         className={`cursor-pointer transition hover:bg-white/[0.03] ${
-                          isSelected ? "bg-[#C8A96B]/10" : ""
+                          isSelected ? "bg-[#79845A]/10" : ""
                         }`}
                       >
-                        <td className="px-4 py-3 font-mono text-xs text-[#94A3B8]">
+                        <td className="px-4 py-3 font-mono text-xs text-[#A7B09F]">
                           #{fault.id}
                         </td>
                         <td className="px-4 py-3">
-                          <span className="font-mono text-xs font-semibold text-[#C8A96B]">
+                          <span className="font-mono text-xs font-semibold text-[#79845A]">
                             {fault.asset_code}
                           </span>
-                          <p className="text-xs text-[#94A3B8]">{fault.asset_name}</p>
+                          <p className="text-xs text-[#A7B09F]">{fault.asset_name}</p>
                         </td>
-                        <td className="px-4 py-3 font-medium text-[#F5F2EB]">
+                        <td className="px-4 py-3 font-medium text-[#E7EBDD]">
                           {fault.title}
                         </td>
                         <td className="px-4 py-3">
                           <StatusBadge value={fault.severity} />
                         </td>
-                        <td className="px-4 py-3 text-xs text-[#94A3B8]">
+                        <td className="px-4 py-3 text-xs text-[#A7B09F]">
                           {fault.reported_by_name}
                         </td>
                         <td
@@ -214,7 +214,7 @@ export const FaultsPage: React.FC = () => {
                                   e.target.value as FaultStatus
                                 )
                               }
-                              className="rounded-lg border border-white/10 bg-[#0B1220] px-2.5 py-1 text-xs text-[#F5F2EB] focus:border-[#C8A96B] focus:outline-none disabled:opacity-50"
+                              className="rounded-lg border border-[#344238] bg-[#101713] px-2.5 py-1 text-xs text-[#E7EBDD] focus:border-[#79845A] focus:outline-none disabled:opacity-50"
                             >
                               <option value="open">Open</option>
                               <option value="in_progress">In Progress</option>
@@ -224,7 +224,7 @@ export const FaultsPage: React.FC = () => {
                             <StatusBadge value={fault.status} />
                           )}
                         </td>
-                        <td className="px-4 py-3 text-xs text-[#94A3B8]">
+                        <td className="px-4 py-3 text-xs text-[#A7B09F]">
                           {new Date(fault.created_at).toLocaleString()}
                         </td>
                       </tr>
@@ -238,23 +238,23 @@ export const FaultsPage: React.FC = () => {
 
         {/* Fault Detail Panel */}
         {selectedFault && (
-          <div className="rounded-xl border border-white/10 bg-[#172235] p-5">
-            <div className="flex items-start justify-between gap-2 border-b border-white/10 pb-4">
+          <div className="rounded-lg border border-[#344238] bg-[#202C24] p-5">
+            <div className="flex items-start justify-between gap-2 border-b border-[#344238] pb-4">
               <div>
-                <span className="font-mono text-xs font-semibold text-[#C8A96B]">
+                <span className="font-mono text-xs font-semibold text-[#79845A]">
                   FAULT #{selectedFault.id} • {selectedFault.asset_code}
                 </span>
-                <h2 className="mt-1 text-lg font-semibold text-[#F5F2EB]">
+                <h2 className="mt-1 text-lg font-semibold text-[#E7EBDD]">
                   {selectedFault.title}
                 </h2>
-                <p className="text-xs text-[#94A3B8]">
+                <p className="text-xs text-[#A7B09F]">
                   {selectedFault.asset_name}
                 </p>
               </div>
               <button
                 type="button"
                 onClick={() => setSelectedFault(null)}
-                className="rounded p-1 text-[#94A3B8] hover:bg-white/10 hover:text-[#F5F2EB]"
+                className="rounded p-1 text-[#A7B09F] hover:bg-white/10 hover:text-[#E7EBDD]"
                 aria-label="Close fault detail"
               >
                 <X className="h-4 w-4" />
@@ -263,48 +263,48 @@ export const FaultsPage: React.FC = () => {
 
             <div className="mt-4 space-y-4 text-sm">
               <div className="flex items-center justify-between">
-                <span className="text-xs text-[#94A3B8]">Severity</span>
+                <span className="text-xs text-[#A7B09F]">Severity</span>
                 <StatusBadge value={selectedFault.severity} />
               </div>
 
               <div className="flex items-center justify-between">
-                <span className="text-xs text-[#94A3B8]">Current Status</span>
+                <span className="text-xs text-[#A7B09F]">Current Status</span>
                 <StatusBadge value={selectedFault.status} />
               </div>
 
-              <div className="rounded-lg bg-[#0B1220]/70 p-3.5">
-                <p className="mb-1 text-xs font-medium uppercase tracking-wider text-[#94A3B8]">
+              <div className="rounded-lg bg-[#101713]/70 p-3.5">
+                <p className="mb-1 text-xs font-medium uppercase tracking-wider text-[#A7B09F]">
                   Diagnostic Notes
                 </p>
-                <p className="whitespace-pre-wrap text-sm leading-relaxed text-[#F5F2EB]">
+                <p className="whitespace-pre-wrap text-sm leading-relaxed text-[#E7EBDD]">
                   {selectedFault.description}
                 </p>
               </div>
 
-              <div className="space-y-1 border-t border-white/10 pt-3 text-xs text-[#94A3B8]">
+              <div className="space-y-1 border-t border-[#344238] pt-3 text-xs text-[#A7B09F]">
                 <p>
                   Reported by:{" "}
-                  <span className="text-[#F5F2EB]">
+                  <span className="text-[#E7EBDD]">
                     {selectedFault.reported_by_name}
                   </span>
                 </p>
                 <p>
                   Reported at:{" "}
-                  <span className="text-[#F5F2EB]">
+                  <span className="text-[#E7EBDD]">
                     {new Date(selectedFault.created_at).toLocaleString()}
                   </span>
                 </p>
                 <p>
                   Last updated:{" "}
-                  <span className="text-[#F5F2EB]">
+                  <span className="text-[#E7EBDD]">
                     {new Date(selectedFault.updated_at).toLocaleString()}
                   </span>
                 </p>
               </div>
 
               {isCommander && (
-                <div className="border-t border-white/10 pt-3">
-                  <p className="mb-2 text-xs font-medium text-[#94A3B8]">
+                <div className="border-t border-[#344238] pt-3">
+                  <p className="mb-2 text-xs font-medium text-[#A7B09F]">
                     Update Resolution Status
                   </p>
                   <div className="grid grid-cols-3 gap-2">
@@ -317,8 +317,8 @@ export const FaultsPage: React.FC = () => {
                           onClick={() => handleStatusChange(selectedFault, st)}
                           className={`rounded-lg border px-2 py-2 text-xs font-medium capitalize transition ${
                             selectedFault.status === st
-                              ? "border-[#C8A96B] bg-[#C8A96B]/15 text-[#C8A96B]"
-                              : "border-white/10 bg-[#0B1220] text-[#94A3B8] hover:text-[#F5F2EB]"
+                              ? "border-[#79845A] bg-[#79845A]/15 text-[#79845A]"
+                              : "border-[#344238] bg-[#101713] text-[#A7B09F] hover:text-[#E7EBDD]"
                           }`}
                         >
                           {st.replace("_", " ")}
@@ -333,7 +333,7 @@ export const FaultsPage: React.FC = () => {
                         `/maintenance?asset_id=${selectedFault.asset_id}&fault_id=${selectedFault.id}`
                       )
                     }
-                    className="mt-3 flex w-full items-center justify-center gap-1.5 rounded-lg border border-[#C8A96B]/40 bg-[#C8A96B]/10 px-3 py-2 text-xs font-semibold text-[#C8A96B] hover:bg-[#C8A96B]/20"
+                    className="mt-3 flex w-full items-center justify-center gap-1.5 rounded-lg border border-[#79845A]/40 bg-[#79845A]/10 px-3 py-2 text-xs font-semibold text-[#79845A] hover:bg-[#79845A]/20"
                   >
                     <Wrench className="h-3.5 w-3.5" />
                     Authorize Maintenance &amp; Issue Parts

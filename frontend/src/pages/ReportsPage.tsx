@@ -94,10 +94,10 @@ export const ReportsPage: React.FC = () => {
     <div className="space-y-6">
       <div className="flex flex-col gap-3 sm:flex-row sm:items-center sm:justify-between">
         <div>
-          <h1 className="text-2xl font-semibold text-[#F5F2EB]">
+          <h1 className="text-2xl font-semibold text-[#E7EBDD]">
             Reports, Exports & Audit Trail
           </h1>
-          <p className="text-sm text-[#94A3B8]">
+          <p className="text-sm text-[#A7B09F]">
             Live PostgreSQL-computed fleet readiness reports, CSV/PDF exports, and SHA-256 audit verification.
           </p>
         </div>
@@ -105,7 +105,7 @@ export const ReportsPage: React.FC = () => {
           type="button"
           onClick={loadReports}
           disabled={loading}
-          className="inline-flex items-center gap-2 rounded-lg border border-white/10 bg-[#172235] px-3.5 py-2 text-sm text-[#F5F2EB] hover:bg-white/10 disabled:opacity-60"
+          className="inline-flex items-center gap-2 rounded-lg border border-[#344238] bg-[#202C24] px-3.5 py-2 text-sm text-[#E7EBDD] hover:bg-white/10 disabled:opacity-60"
         >
           <RefreshCw className={`h-4 w-4 ${loading ? "animate-spin" : ""}`} />
           Refresh
@@ -113,11 +113,11 @@ export const ReportsPage: React.FC = () => {
       </div>
 
       {/* Date Range Filters */}
-      <div className="flex flex-wrap items-end gap-3 rounded-xl border border-white/10 bg-[#172235] p-4">
+      <div className="flex flex-wrap items-end gap-3 rounded-lg border border-[#344238] bg-[#202C24] p-4">
         <div>
           <label
             htmlFor="report-date-from"
-            className="mb-1 block text-xs uppercase tracking-wider text-[#94A3B8]"
+            className="mb-1 block text-xs uppercase tracking-wider text-[#A7B09F]"
           >
             From Date
           </label>
@@ -126,13 +126,13 @@ export const ReportsPage: React.FC = () => {
             type="date"
             value={dateFrom}
             onChange={(e) => setDateFrom(e.target.value)}
-            className="rounded-lg border border-white/15 bg-[#0B1220] px-3 py-1.5 text-sm text-[#F5F2EB]"
+            className="rounded-lg border border-[#344238] bg-[#101713] px-3 py-1.5 text-sm text-[#E7EBDD]"
           />
         </div>
         <div>
           <label
             htmlFor="report-date-to"
-            className="mb-1 block text-xs uppercase tracking-wider text-[#94A3B8]"
+            className="mb-1 block text-xs uppercase tracking-wider text-[#A7B09F]"
           >
             To Date
           </label>
@@ -141,7 +141,7 @@ export const ReportsPage: React.FC = () => {
             type="date"
             value={dateTo}
             onChange={(e) => setDateTo(e.target.value)}
-            className="rounded-lg border border-white/15 bg-[#0B1220] px-3 py-1.5 text-sm text-[#F5F2EB]"
+            className="rounded-lg border border-[#344238] bg-[#101713] px-3 py-1.5 text-sm text-[#E7EBDD]"
           />
         </div>
         {(dateFrom || dateTo) && (
@@ -151,7 +151,7 @@ export const ReportsPage: React.FC = () => {
               setDateFrom("");
               setDateTo("");
             }}
-            className="rounded-lg border border-white/10 px-3 py-1.5 text-xs text-[#94A3B8] hover:text-[#F5F2EB]"
+            className="rounded-lg border border-[#344238] px-3 py-1.5 text-xs text-[#A7B09F] hover:text-[#E7EBDD]"
           >
             Clear Dates
           </button>
@@ -159,7 +159,7 @@ export const ReportsPage: React.FC = () => {
       </div>
 
       {error && (
-        <div className="rounded-xl border border-[#EF4444]/40 bg-[#EF4444]/10 p-4 text-sm text-[#EF4444]">
+        <div className="rounded-lg border border-[#C65B50]/40 bg-[#C65B50]/10 p-4 text-sm text-[#C65B50]">
           {error}
         </div>
       )}
@@ -167,50 +167,50 @@ export const ReportsPage: React.FC = () => {
       {/* Summary KPIs */}
       {summary && (
         <div className="grid gap-4 sm:grid-cols-2 lg:grid-cols-4">
-          <div className="rounded-xl border border-white/10 bg-[#172235] p-4">
-            <p className="text-xs uppercase tracking-wider text-[#94A3B8]">
+          <div className="rounded-lg border border-[#344238] bg-[#202C24] p-4">
+            <p className="text-xs uppercase tracking-wider text-[#A7B09F]">
               Readiness Score
             </p>
-            <p className="mt-1 text-2xl font-bold text-[#F5F2EB]">
+            <p className="mt-1 text-2xl font-bold text-[#E7EBDD]">
               {summary.readiness.readiness_score}/100{" "}
-              <span className="text-sm font-semibold text-[#C8A96B]">
+              <span className="text-sm font-semibold text-[#79845A]">
                 {summary.readiness.readiness_status}
               </span>
             </p>
-            <p className="mt-1 text-xs text-[#94A3B8]">
+            <p className="mt-1 text-xs text-[#A7B09F]">
               {summary.assets.operational} / {summary.assets.total} operational
             </p>
           </div>
-          <div className="rounded-xl border border-white/10 bg-[#172235] p-4">
-            <p className="text-xs uppercase tracking-wider text-[#94A3B8]">
+          <div className="rounded-lg border border-[#344238] bg-[#202C24] p-4">
+            <p className="text-xs uppercase tracking-wider text-[#A7B09F]">
               Faults (Filtered)
             </p>
-            <p className="mt-1 text-2xl font-bold text-[#F5F2EB]">
+            <p className="mt-1 text-2xl font-bold text-[#E7EBDD]">
               {summary.faults.total}
             </p>
-            <p className="mt-1 text-xs text-[#94A3B8]">
+            <p className="mt-1 text-xs text-[#A7B09F]">
               Open: {summary.faults.open} · Critical: {summary.faults.by_severity.critical}
             </p>
           </div>
-          <div className="rounded-xl border border-white/10 bg-[#172235] p-4">
-            <p className="text-xs uppercase tracking-wider text-[#94A3B8]">
+          <div className="rounded-lg border border-[#344238] bg-[#202C24] p-4">
+            <p className="text-xs uppercase tracking-wider text-[#A7B09F]">
               Maintenance Ops
             </p>
-            <p className="mt-1 text-2xl font-bold text-[#F5F2EB]">
+            <p className="mt-1 text-2xl font-bold text-[#E7EBDD]">
               {summary.maintenance.total}
             </p>
-            <p className="mt-1 text-xs text-[#94A3B8]">
+            <p className="mt-1 text-xs text-[#A7B09F]">
               In Progress: {summary.maintenance.in_progress} · Done: {summary.maintenance.completed}
             </p>
           </div>
-          <div className="rounded-xl border border-white/10 bg-[#172235] p-4">
-            <p className="text-xs uppercase tracking-wider text-[#94A3B8]">
+          <div className="rounded-lg border border-[#344238] bg-[#202C24] p-4">
+            <p className="text-xs uppercase tracking-wider text-[#A7B09F]">
               Inventory Alerts
             </p>
-            <p className="mt-1 text-2xl font-bold text-[#F5F2EB]">
+            <p className="mt-1 text-2xl font-bold text-[#E7EBDD]">
               {summary.inventory.low_stock_count + summary.inventory.out_of_stock_count}
             </p>
-            <p className="mt-1 text-xs text-[#94A3B8]">
+            <p className="mt-1 text-xs text-[#A7B09F]">
               Low: {summary.inventory.low_stock_count} · Out: {summary.inventory.out_of_stock_count}
             </p>
           </div>
@@ -218,8 +218,8 @@ export const ReportsPage: React.FC = () => {
       )}
 
       {/* Exports Grid */}
-      <div className="rounded-xl border border-white/10 bg-[#172235] p-5">
-        <h2 className="mb-3 text-base font-semibold text-[#F5F2EB]">
+      <div className="rounded-lg border border-[#344238] bg-[#202C24] p-5">
+        <h2 className="mb-3 text-base font-semibold text-[#E7EBDD]">
           Export Operational Reports
         </h2>
         <div className="grid gap-3 sm:grid-cols-2 lg:grid-cols-3">
@@ -229,7 +229,7 @@ export const ReportsPage: React.FC = () => {
             onClick={() =>
               handleExport("pdf", "/reports/export/readiness.pdf", "sainik-readiness-report.pdf")
             }
-            className="flex items-center justify-between rounded-lg border border-[#C8A96B]/40 bg-[#C8A96B]/10 px-4 py-3 text-left text-sm font-medium text-[#C8A96B] hover:bg-[#C8A96B]/20 disabled:opacity-50"
+            className="flex items-center justify-between rounded-lg border border-[#79845A]/40 bg-[#79845A]/10 px-4 py-3 text-left text-sm font-medium text-[#79845A] hover:bg-[#79845A]/20 disabled:opacity-50"
           >
             <span className="flex items-center gap-2">
               <FileText className="h-4 w-4" />
@@ -244,13 +244,13 @@ export const ReportsPage: React.FC = () => {
             onClick={() =>
               handleExport("assets", "/reports/export/assets.csv", "sainik-assets-report.csv")
             }
-            className="flex items-center justify-between rounded-lg border border-white/10 bg-[#0B1220] px-4 py-3 text-left text-sm text-[#F5F2EB] hover:bg-white/5 disabled:opacity-50"
+            className="flex items-center justify-between rounded-lg border border-[#344238] bg-[#101713] px-4 py-3 text-left text-sm text-[#E7EBDD] hover:bg-white/5 disabled:opacity-50"
           >
             <span className="flex items-center gap-2">
-              <FileSpreadsheet className="h-4 w-4 text-[#22C55E]" />
+              <FileSpreadsheet className="h-4 w-4 text-[#526B45]" />
               Fleet Assets (CSV)
             </span>
-            <Download className="h-4 w-4 text-[#94A3B8]" />
+            <Download className="h-4 w-4 text-[#A7B09F]" />
           </button>
 
           <button
@@ -259,13 +259,13 @@ export const ReportsPage: React.FC = () => {
             onClick={() =>
               handleExport("faults", "/reports/export/faults.csv", "sainik-faults-report.csv")
             }
-            className="flex items-center justify-between rounded-lg border border-white/10 bg-[#0B1220] px-4 py-3 text-left text-sm text-[#F5F2EB] hover:bg-white/5 disabled:opacity-50"
+            className="flex items-center justify-between rounded-lg border border-[#344238] bg-[#101713] px-4 py-3 text-left text-sm text-[#E7EBDD] hover:bg-white/5 disabled:opacity-50"
           >
             <span className="flex items-center gap-2">
-              <FileSpreadsheet className="h-4 w-4 text-[#F59E0B]" />
+              <FileSpreadsheet className="h-4 w-4 text-[#D5A441]" />
               Fault Reports (CSV)
             </span>
-            <Download className="h-4 w-4 text-[#94A3B8]" />
+            <Download className="h-4 w-4 text-[#A7B09F]" />
           </button>
 
           <button
@@ -274,13 +274,13 @@ export const ReportsPage: React.FC = () => {
             onClick={() =>
               handleExport("inventory", "/reports/export/inventory.csv", "sainik-inventory-report.csv")
             }
-            className="flex items-center justify-between rounded-lg border border-white/10 bg-[#0B1220] px-4 py-3 text-left text-sm text-[#F5F2EB] hover:bg-white/5 disabled:opacity-50"
+            className="flex items-center justify-between rounded-lg border border-[#344238] bg-[#101713] px-4 py-3 text-left text-sm text-[#E7EBDD] hover:bg-white/5 disabled:opacity-50"
           >
             <span className="flex items-center gap-2">
-              <FileSpreadsheet className="h-4 w-4 text-[#C8A96B]" />
+              <FileSpreadsheet className="h-4 w-4 text-[#79845A]" />
               Spare Parts Inventory (CSV)
             </span>
-            <Download className="h-4 w-4 text-[#94A3B8]" />
+            <Download className="h-4 w-4 text-[#A7B09F]" />
           </button>
 
           <button
@@ -293,13 +293,13 @@ export const ReportsPage: React.FC = () => {
                 "sainik-maintenance-report.csv"
               )
             }
-            className="flex items-center justify-between rounded-lg border border-white/10 bg-[#0B1220] px-4 py-3 text-left text-sm text-[#F5F2EB] hover:bg-white/5 disabled:opacity-50"
+            className="flex items-center justify-between rounded-lg border border-[#344238] bg-[#101713] px-4 py-3 text-left text-sm text-[#E7EBDD] hover:bg-white/5 disabled:opacity-50"
           >
             <span className="flex items-center gap-2">
               <FileSpreadsheet className="h-4 w-4 text-sky-400" />
               Maintenance Ops (CSV)
             </span>
-            <Download className="h-4 w-4 text-[#94A3B8]" />
+            <Download className="h-4 w-4 text-[#A7B09F]" />
           </button>
 
           {isCommander && (
@@ -309,46 +309,46 @@ export const ReportsPage: React.FC = () => {
               onClick={() =>
                 handleExport("audit", "/reports/export/audit.csv", "sainik-audit-logs.csv")
               }
-              className="flex items-center justify-between rounded-lg border border-white/10 bg-[#0B1220] px-4 py-3 text-left text-sm text-[#F5F2EB] hover:bg-white/5 disabled:opacity-50"
+              className="flex items-center justify-between rounded-lg border border-[#344238] bg-[#101713] px-4 py-3 text-left text-sm text-[#E7EBDD] hover:bg-white/5 disabled:opacity-50"
             >
               <span className="flex items-center gap-2">
-                <ShieldCheck className="h-4 w-4 text-[#22C55E]" />
+                <ShieldCheck className="h-4 w-4 text-[#526B45]" />
                 Audit Hash Chain (CSV)
               </span>
-              <Download className="h-4 w-4 text-[#94A3B8]" />
+              <Download className="h-4 w-4 text-[#A7B09F]" />
             </button>
           )}
         </div>
       </div>
 
       {/* Audit Trail */}
-      <div className="rounded-xl border border-white/10 bg-[#172235] p-5">
+      <div className="rounded-lg border border-[#344238] bg-[#202C24] p-5">
         <div className="mb-4 flex items-center justify-between">
           <div className="flex items-center gap-2">
-            <ShieldCheck className="h-5 w-5 text-[#22C55E]" />
-            <h2 className="text-base font-semibold text-[#F5F2EB]">
+            <ShieldCheck className="h-5 w-5 text-[#526B45]" />
+            <h2 className="text-base font-semibold text-[#E7EBDD]">
               Tamper-Evident Audit Chain
             </h2>
           </div>
           {summary?.audit && !summary.audit.restricted && (
-            <span className="rounded-full border border-[#22C55E]/40 bg-[#22C55E]/15 px-2.5 py-0.5 text-xs font-medium text-[#22C55E]">
+            <span className="rounded-full border border-[#526B45]/40 bg-[#526B45]/15 px-2.5 py-0.5 text-xs font-medium text-[#526B45]">
               {summary.audit.valid ? "VERIFIED" : "BROKEN"} · {summary.audit.total_entries ?? 0} entries
             </span>
           )}
         </div>
 
         {!isCommander ? (
-          <div className="flex items-center gap-2 rounded-lg border border-white/10 bg-[#0B1220] p-4 text-sm text-[#94A3B8]">
-            <Lock className="h-4 w-4 text-[#C8A96B]" />
+          <div className="flex items-center gap-2 rounded-lg border border-[#344238] bg-[#101713] p-4 text-sm text-[#A7B09F]">
+            <Lock className="h-4 w-4 text-[#79845A]" />
             Detailed audit logs are restricted to Commander role.
           </div>
         ) : auditLogs.length === 0 ? (
-          <p className="text-sm text-[#94A3B8]">No audit entries recorded yet.</p>
+          <p className="text-sm text-[#A7B09F]">No audit entries recorded yet.</p>
         ) : (
           <div className="overflow-x-auto">
             <table className="w-full text-left text-xs">
               <thead>
-                <tr className="border-b border-white/10 text-[#94A3B8]">
+                <tr className="border-b border-[#344238] text-[#A7B09F]">
                   <th className="py-2 pr-3">ID</th>
                   <th className="py-2 pr-3">Action</th>
                   <th className="py-2 pr-3">Entity</th>
@@ -360,16 +360,16 @@ export const ReportsPage: React.FC = () => {
               <tbody className="divide-y divide-white/5">
                 {auditLogs.map((log) => (
                   <tr key={log.id}>
-                    <td className="py-2 pr-3 font-mono text-[#94A3B8]">#{log.id}</td>
-                    <td className="py-2 pr-3 font-medium text-[#F5F2EB]">{log.action}</td>
-                    <td className="py-2 pr-3 text-[#94A3B8]">
+                    <td className="py-2 pr-3 font-mono text-[#A7B09F]">#{log.id}</td>
+                    <td className="py-2 pr-3 font-medium text-[#E7EBDD]">{log.action}</td>
+                    <td className="py-2 pr-3 text-[#A7B09F]">
                       {log.entity_type} #{log.entity_id}
                     </td>
-                    <td className="py-2 pr-3 text-[#F5F2EB]">{log.actor_name}</td>
-                    <td className="py-2 pr-3 font-mono text-[#94A3B8]">
+                    <td className="py-2 pr-3 text-[#E7EBDD]">{log.actor_name}</td>
+                    <td className="py-2 pr-3 font-mono text-[#A7B09F]">
                       {log.entry_hash.slice(0, 12)}…
                     </td>
-                    <td className="py-2 text-[#94A3B8]">
+                    <td className="py-2 text-[#A7B09F]">
                       {log.created_at ? new Date(log.created_at).toLocaleString() : "—"}
                     </td>
                   </tr>

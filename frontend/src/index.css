@@ -5,34 +5,56 @@
 
 @layer base {
   body {
-    background-color: #0B1220;
-    color: #F5F2EB;
+    background-color: #101713;
+    color: #E7EBDD;
     font-family: "Inter", system-ui, -apple-system, sans-serif;
   }
 }
 
-/* Custom subtle scrollbars */
+/* Tactical scrollbars */
 ::-webkit-scrollbar {
   width: 6px;
   height: 6px;
 }
 ::-webkit-scrollbar-track {
-  background: #0B1220;
+  background: #101713;
 }
 ::-webkit-scrollbar-thumb {
-  background: #273652;
-  border-radius: 3px;
+  background: #344238;
+  border-radius: 2px;
 }
 ::-webkit-scrollbar-thumb:hover {
-  background: #36496e;
+  background: #526B45;
 }
 
-/* MapLibre popup dark override */
+/* MapLibre attribution & controls tactical theme */
 .maplibregl-ctrl-attrib {
-  background: rgba(11, 18, 32, 0.85) !important;
-  color: #94A3B8 !important;
+  background: rgba(16, 23, 19, 0.88) !important;
+  color: #A7B09F !important;
   font-size: 11px !important;
 }
 .maplibregl-ctrl-attrib a {
-  color: #C8A96B !important;
+  color: #79845A !important;
+}
+.maplibregl-ctrl-group {
+  background: #19231D !important;
+  border: 1px solid #344238 !important;
+}
+.maplibregl-ctrl-group button {
+  background-color: #19231D !important;
+  color: #E7EBDD !important;
+}
+.maplibregl-ctrl-group button + button {
+  border-top: 1px solid #344238 !important;
+}
+
+/* CesiumJS tactical container */
+.cesium-viewer,
+.cesium-widget,
+.cesium-widget canvas {
+  width: 100% !important;
+  height: 100% !important;
+}
+.cesium-viewer-bottom {
+  font-size: 10px !important;
 }

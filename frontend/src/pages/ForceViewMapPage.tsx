@@ -18,12 +18,17 @@ import { TerraDrawMapLibreGLAdapter } from "terra-draw-maplibre-gl-adapter";
 import {
   Box,
   Compass,
+  Crosshair,
+  Eye,
   Globe,
   Layers,
   Map as MapIcon,
+  Maximize2,
   Navigation,
   Pentagon,
   RefreshCw,
+  RotateCcw,
+  Search,
   Shield,
   Square,
   Trash2,
@@ -36,6 +41,7 @@ import {
   gisApi,
   POLL_INTERVAL_MS,
 } from "../api/client";
+import type { MapBaseStyle } from "../components/CesiumGlobeViewer";
 import { StatusBadge } from "../components/StatusBadge";
 import { useAuth } from "../context/AuthContext";
 import { useNotifications } from "../context/NotificationContext";
@@ -59,9 +65,9 @@ const ThreeTacticalViewer = lazy(() =>
 );
 
 const STATUS_HEX: Record<string, string> = {
-  operational: "#22C55E",
-  faulty: "#EF4444",
-  maintenance: "#F59E0B",
+  operational: "#526B45",
+  faulty: "#C65B50",
+  maintenance: "#D5A441",
 };
 
 const DEFAULT_OSM_TILES =
@@ -70,38 +76,81 @@ const DEFAULT_OSM_TILES =
 const SATELLITE_TILES =
   import.meta.env.VITE_SATELLITE_TILES_URL ||
   "https://server.arcgisonline.com/ArcGIS/rest/services/World_Imagery/MapServer/tile/{z}/{y}/{x}";
+const HYBRID_LABEL_TILES =
+  "https://server.arcgisonline.com/ArcGIS/rest/services/Reference/World_Boundaries_and_Places/MapServer/tile/{z}/{y}/{x}";
+const TERRAIN_TILES = "https://tile.opentopomap.org/{z}/{x}/{y}.png";
 
-const makeRasterStyle = (
-  tileUrl: string,
-  attribution: string
-): maplibregl.StyleSpecification => ({
-  version: 8,
-  sources: {
-    base: {
-      type: "raster",
-      tiles: [tileUrl],
-      tileSize: 256,
-      attribution,
+function makeMapStyle(style: MapBaseStyle): maplibregl.StyleSpecification {
+  if (style === "satellite") {
+    return {
+      version: 8,
+      sources: {
+        base: {
+          type: "raster",
+          tiles: [SATELLITE_TILES],
+          tileSize: 256,
+          attribution: "Imagery © Esri",
+        },
+      },
+      layers: [{ id: "base-tiles", type: "raster", source: "base", minzoom: 0, maxzoom: 19 }],
+    };
+  }
+  if (style === "hybrid") {
+    return {
+      version: 8,
+      sources: {
+        base: {
+          type: "raster",
+          tiles: [SATELLITE_TILES],
+          tileSize: 256,
+          attribution: "Imagery & Labels © Esri",
+        },
+        labels: {
+          type: "raster",
+          tiles: [HYBRID_LABEL_TILES],
+          tileSize: 256,
+        },
+      },
+      layers: [
+        { id: "base-tiles", type: "raster", source: "base", minzoom: 0, maxzoom: 19 },
+        { id: "hybrid-labels", type: "raster", source: "labels", minzoom: 0, maxzoom: 19 },
+      ],
+    };
+  }
+  if (style === "terrain") {
+    return {
+      version: 8,
+      sources: {
+        base: {
+          type: "raster",
+          tiles: [TERRAIN_TILES],
+          tileSize: 256,
+          attribution: "Map data © OpenStreetMap, SRTM | Style © OpenTopoMap",
+        },
+      },
+      layers: [{ id: "base-tiles", type: "raster", source: "base", minzoom: 0, maxzoom: 17 }],
+    };
+  }
+  return {
+    version: 8,
+    sources: {
+      base: {
+        type: "raster",
+        tiles: [DEFAULT_OSM_TILES],
+        tileSize: 256,
+        attribution: "© OpenStreetMap contributors",
+      },
     },
-  },
-  layers: [
-    {
-      id: "base-tiles",
-      type: "raster",
-      source: "base",
-      minzoom: 0,
-      maxzoom: 19,
-    },
-  ],
-});
-
-const OSM_STYLE = makeRasterStyle(DEFAULT_OSM_TILES, "© OpenStreetMap contributors");
+    layers: [{ id: "base-tiles", type: "raster", source: "base", minzoom: 0, maxzoom: 19 }],
+  };
+}
 
 export const ForceViewMapPage: React.FC = () => {
   const { user } = useAuth();
   const { online, pushToast } = useNotifications();
   const isCommander = user?.role === "commander";
 
+  const mapShellRef = useRef<HTMLDivElement | null>(null);
   const mapContainerRef = useRef<HTMLDivElement | null>(null);
   const mapRef = useRef<maplibregl.Map | null>(null);
   const drawRef = useRef<TerraDraw | null>(null);
@@ -118,8 +167,16 @@ export const ForceViewMapPage: React.FC = () => {
   }, []);
 
   const [viewMode, setViewMode] = useState<"2d" | "cesium" | "three">("2d");
-  const [layer, setLayer] = useState<"osm" | "satellite">("osm");
+  const [baseStyle, setBaseStyle] = useState<MapBaseStyle>("osm");
   const [drawMode, setDrawMode] = useState<"idle" | "polygon" | "rectangle">("idle");
+  const [isTilted, setIsTilted] = useState(false);
+
+  const [layersOpen, setLayersOpen] = useState(false);
+  const [showAssetsLayer, setShowAssetsLayer] = useState(true);
+  const [showAoisLayer, setShowAoisLayer] = useState(true);
+
+  const [searchQuery, setSearchQuery] = useState("");
+  const [mouseCoords, setMouseCoords] = useState<{ lat: number; lon: number } | null>(null);
 
   const [assets, setAssets] = useState<Asset[]>([]);
   const [aois, setAois] = useState<GeoAOI[]>([]);
@@ -137,11 +194,16 @@ export const ForceViewMapPage: React.FC = () => {
   );
 
   const [aoiDrawerOpen, setAoiDrawerOpen] = useState(false);
+  const [confirmDeleteAoiId, setConfirmDeleteAoiId] = useState<number | null>(null);
   const [pendingDrawnGeom, setPendingDrawnGeom] = useState<Record<string, unknown> | null>(null);
   const [aoiName, setAoiName] = useState("");
   const [aoiNotes, setAoiNotes] = useState("");
   const [savingAoi, setSavingAoi] = useState(false);
   const [analysis, setAnalysis] = useState<GeoAOIAnalysis | null>(null);
+
+  const handleSelectAsset = useCallback((id: number) => {
+    setSelectedId(id);
+  }, []);
 
   const fetchTelemetry = useCallback(async () => {
     if (!online) {
@@ -201,16 +263,18 @@ export const ForceViewMapPage: React.FC = () => {
   }, [fetchTelemetry]);
 
   const syncAoiLayers = useCallback(
-    (map: maplibregl.Map, aoiList: GeoAOI[]) => {
+    (map: maplibregl.Map, aoiList: GeoAOI[], visible: boolean) => {
       if (!map.isStyleLoaded()) return;
       const fc: GeoJSON.FeatureCollection = {
         type: "FeatureCollection",
-        features: aoiList.map((a) => ({
-          type: "Feature",
-          id: a.id,
-          geometry: a.geometry as GeoJSON.Geometry,
-          properties: { name: a.name, unit_name: a.unit_name },
-        })),
+        features: visible
+          ? aoiList.map((a) => ({
+              type: "Feature",
+              id: a.id,
+              geometry: a.geometry as GeoJSON.Geometry,
+              properties: { name: a.name, unit_name: a.unit_name },
+            }))
+          : [],
       };
       const existing = map.getSource("sainik-aois") as maplibregl.GeoJSONSource | undefined;
       if (existing) {
@@ -222,13 +286,13 @@ export const ForceViewMapPage: React.FC = () => {
         id: "sainik-aois-fill",
         type: "fill",
         source: "sainik-aois",
-        paint: { "fill-color": "#C8A96B", "fill-opacity": 0.16 },
+        paint: { "fill-color": "#79845A", "fill-opacity": 0.2 },
       });
       map.addLayer({
         id: "sainik-aois-line",
         type: "line",
         source: "sainik-aois",
-        paint: { "line-color": "#C8A96B", "line-width": 2 },
+        paint: { "line-color": "#D5A441", "line-width": 2 },
       });
     },
     []
@@ -237,22 +301,34 @@ export const ForceViewMapPage: React.FC = () => {
   // Initialize MapLibre + TerraDraw when in 2D mode
   useEffect(() => {
     if (viewMode !== "2d") return;
-    if (!mapContainerRef.current || mapRef.current) return;
+    const container = mapContainerRef.current;
+    if (!container || mapRef.current) return;
 
     const map = new maplibregl.Map({
-      container: mapContainerRef.current,
-      style:
-        layer === "osm"
-          ? OSM_STYLE
-          : makeRasterStyle(SATELLITE_TILES, "Imagery © Esri / configured source"),
+      container,
+      style: makeMapStyle(baseStyle),
       center: [70.91, 26.91],
       zoom: 11.4,
+      pitch: isTilted ? 52 : 0,
     });
 
     map.addControl(
-      new maplibregl.NavigationControl({ showCompass: true }),
+      new maplibregl.NavigationControl({ showCompass: true, visualizePitch: true }),
       "top-right"
     );
+    if (typeof maplibregl.ScaleControl === "function") {
+      map.addControl(
+        new maplibregl.ScaleControl({ maxWidth: 120, unit: "metric" }),
+        "bottom-right"
+      );
+    }
+
+    map.on("mousemove", (e) => {
+      setMouseCoords({
+        lat: Number(e.lngLat.lat.toFixed(5)),
+        lon: Number(e.lngLat.lng.toFixed(5)),
+      });
+    });
 
     const draw = new TerraDraw({
       adapter: new TerraDrawMapLibreGLAdapter({ map }),
@@ -264,7 +340,7 @@ export const ForceViewMapPage: React.FC = () => {
     });
 
     map.on("load", () => {
-      syncAoiLayers(map, aois);
+      syncAoiLayers(map, aois, showAoisLayer);
       try {
         draw.start();
         draw.on("finish", (id) => {
@@ -283,13 +359,19 @@ export const ForceViewMapPage: React.FC = () => {
     });
 
     map.on("styledata", () => {
-      syncAoiLayers(map, aois);
+      syncAoiLayers(map, aois, showAoisLayer);
     });
+
+    const ro = new ResizeObserver(() => {
+      map.resize();
+    });
+    ro.observe(container);
 
     mapRef.current = map;
     drawRef.current = draw;
 
     return () => {
+      ro.disconnect();
       try {
         draw.stop();
       } catch {
@@ -306,9 +388,9 @@ export const ForceViewMapPage: React.FC = () => {
   useEffect(() => {
     const map = mapRef.current;
     if (map) {
-      syncAoiLayers(map, aois);
+      syncAoiLayers(map, aois, showAoisLayer);
     }
-  }, [aois, syncAoiLayers]);
+  }, [aois, showAoisLayer, syncAoiLayers]);
 
   const filteredAssets = useMemo(() => {
     if (statusFilter === "all") return assets;
@@ -325,7 +407,8 @@ export const ForceViewMapPage: React.FC = () => {
     const map = mapRef.current;
     if (!map || viewMode !== "2d") return;
 
-    const visibleIds = new Set(filteredAssets.map((a) => a.id));
+    const visibleList = showAssetsLayer ? filteredAssets : [];
+    const visibleIds = new Set(visibleList.map((a) => a.id));
 
     markersRef.current.forEach((entry, id) => {
       if (!visibleIds.has(id)) {
@@ -334,8 +417,17 @@ export const ForceViewMapPage: React.FC = () => {
       }
     });
 
-    filteredAssets.forEach((asset) => {
-      const color = STATUS_HEX[asset.status] || "#C8A96B";
+    visibleList.forEach((asset) => {
+      if (
+        !Number.isFinite(asset.latitude) ||
+        !Number.isFinite(asset.longitude) ||
+        Math.abs(asset.latitude) > 90 ||
+        Math.abs(asset.longitude) > 180
+      ) {
+        return;
+      }
+
+      const color = STATUS_HEX[asset.status] || "#79845A";
       const existing = markersRef.current.get(asset.id);
 
       if (existing) {
@@ -345,16 +437,15 @@ export const ForceViewMapPage: React.FC = () => {
         const typeEl = existing.root.querySelector<HTMLSpanElement>("[data-type]");
         if (typeEl) typeEl.textContent = asset.asset_type;
         existing.root.style.borderColor =
-          selectedId === asset.id ? "#C8A96B" : "rgba(255,255,255,0.2)";
+          selectedId === asset.id ? "#D5A441" : "#344238";
         return;
       }
 
       const btn = document.createElement("button");
       btn.type = "button";
       btn.className =
-        "flex items-center gap-1.5 rounded-md border bg-[#0B1220]/95 px-2 py-1 text-left shadow-lg transition hover:scale-105 focus:outline-none";
-      btn.style.borderColor =
-        selectedId === asset.id ? "#C8A96B" : "rgba(255,255,255,0.2)";
+        "flex items-center gap-1.5 rounded border bg-[#101713]/95 px-2 py-1 text-left shadow-lg transition hover:border-[#79845A] focus:outline-none";
+      btn.style.borderColor = selectedId === asset.id ? "#D5A441" : "#344238";
 
       const dot = document.createElement("span");
       dot.setAttribute("data-dot", "true");
@@ -365,12 +456,12 @@ export const ForceViewMapPage: React.FC = () => {
       textWrap.className = "flex flex-col leading-tight";
 
       const codeSpan = document.createElement("span");
-      codeSpan.className = "font-mono text-[10px] font-bold text-[#F5F2EB]";
+      codeSpan.className = "font-mono text-[10px] font-bold text-[#E7EBDD]";
       codeSpan.textContent = asset.code;
 
       const typeSpan = document.createElement("span");
       typeSpan.setAttribute("data-type", "true");
-      typeSpan.className = "text-[9px] text-[#94A3B8]";
+      typeSpan.className = "text-[9px] text-[#A7B09F]";
       typeSpan.textContent = asset.asset_type;
 
       textWrap.appendChild(codeSpan);
@@ -389,20 +480,86 @@ export const ForceViewMapPage: React.FC = () => {
 
       markersRef.current.set(asset.id, { marker, root: btn });
     });
-  }, [filteredAssets, selectedId, viewMode]);
+  }, [filteredAssets, selectedId, viewMode, showAssetsLayer]);
 
-  const handleRecenter = () => {
-    mapRef.current?.flyTo({ center: [70.91, 26.91], zoom: 11.4 });
+  const handleStyleChange = (next: MapBaseStyle) => {
+    setBaseStyle(next);
+    if (viewMode === "2d") {
+      mapRef.current?.setStyle(makeMapStyle(next));
+    }
   };
 
-  const handleToggleLayer = () => {
-    const next = layer === "osm" ? "satellite" : "osm";
-    setLayer(next);
-    mapRef.current?.setStyle(
-      next === "osm"
-        ? makeRasterStyle(DEFAULT_OSM_TILES, "© OpenStreetMap contributors")
-        : makeRasterStyle(SATELLITE_TILES, "Imagery © Esri / configured source")
+  const handleRecenter = () => {
+    setIsTilted(false);
+    mapRef.current?.flyTo({ center: [70.91, 26.91], zoom: 11.4, bearing: 0, pitch: 0 });
+  };
+
+  const handleResetNorth = () => {
+    mapRef.current?.easeTo({ bearing: 0, pitch: 0, duration: 400 });
+    setIsTilted(false);
+  };
+
+  const handleToggleTilt = () => {
+    const next = !isTilted;
+    setIsTilted(next);
+    mapRef.current?.easeTo({ pitch: next ? 52 : 0, duration: 450 });
+  };
+
+  const handleFitAssets = () => {
+    const map = mapRef.current;
+    if (!map || filteredAssets.length === 0) return;
+    const bounds = new maplibregl.LngLatBounds();
+    filteredAssets.forEach((a) => bounds.extend([a.longitude, a.latitude]));
+    map.fitBounds(bounds, { padding: 60, maxZoom: 14 });
+  };
+
+  const handleSearchSubmit = (e: React.FormEvent) => {
+    e.preventDefault();
+    const q = searchQuery.trim();
+    if (!q) return;
+
+    // Coordinate pair check: "26.9124, 70.9083"
+    const coordMatch = q.match(/^(-?\d+(?:\.\d+)?)\s*,\s*(-?\d+(?:\.\d+)?)$/);
+    if (coordMatch) {
+      const lat = Number(coordMatch[1]);
+      const lon = Number(coordMatch[2]);
+      if (Math.abs(lat) <= 90 && Math.abs(lon) <= 180) {
+        mapRef.current?.flyTo({ center: [lon, lat], zoom: 14 });
+        pushToast({
+          title: "Sector Focus",
+          message: `Moved to ${lat.toFixed(4)}, ${lon.toFixed(4)}`,
+          variant: "info",
+        });
+        return;
+      }
+    }
+
+    const lower = q.toLowerCase();
+    const match = assets.find(
+      (a) =>
+        a.code.toLowerCase().includes(lower) ||
+        a.name.toLowerCase().includes(lower) ||
+        a.unit_name.toLowerCase().includes(lower)
     );
+    if (match) {
+      setSelectedId(match.id);
+      mapRef.current?.flyTo({ center: [match.longitude, match.latitude], zoom: 14 });
+    } else {
+      pushToast({
+        title: "Not Found",
+        message: "No matching asset or valid lat, lon coordinate.",
+        variant: "warning",
+      });
+    }
+  };
+
+  const handleFullscreen = () => {
+    if (!mapShellRef.current) return;
+    if (!document.fullscreenElement) {
+      void mapShellRef.current.requestFullscreen?.();
+    } else {
+      void document.exitFullscreen?.();
+    }
   };
 
   const activateDrawMode = (mode: "polygon" | "rectangle") => {
@@ -469,29 +626,44 @@ export const ForceViewMapPage: React.FC = () => {
   };
 
   return (
-    <div className="flex h-[calc(100vh-7.5rem)] flex-col gap-3">
-      <div className="flex flex-col gap-2.5 lg:flex-row lg:items-center lg:justify-between">
-        <div>
-          <h1 className="text-xl font-semibold text-[#F5F2EB]">
-            ForceView Live GIS &amp; 3D Twin
-          </h1>
-          <p className="text-xs text-[#94A3B8]">
-            {filteredAssets.length} of {assets.length} assets • {aois.length} AOIs
-            {lastUpdated ? ` • Sync ${lastUpdated.toLocaleTimeString()}` : ""}
-            {!online ? " • OFFLINE (cached telemetry)" : ""}
-          </p>
+    <div className="flex h-[calc(100vh-7.5rem)] flex-col gap-2.5">
+      {/* Command Map Toolbar */}
+      <div className="flex flex-col gap-2 rounded border border-[#344238] bg-[#19231D] p-2.5 lg:flex-row lg:items-center lg:justify-between">
+        <div className="flex flex-wrap items-center gap-3">
+          <div>
+            <h1 className="text-base font-semibold tracking-wide text-[#E7EBDD]">
+              ForceView Live GIS &amp; 3D Twin
+            </h1>
+            <p className="font-mono text-[11px] text-[#A7B09F]">
+              {filteredAssets.length}/{assets.length} ASSETS · {aois.length} AOIs
+              {lastUpdated ? ` · SYNC ${lastUpdated.toLocaleTimeString()}` : ""}
+              {!online ? " · OFFLINE CACHE" : ""}
+            </p>
+          </div>
+
+          <form onSubmit={handleSearchSubmit} className="relative flex items-center">
+            <Search className="pointer-events-none absolute left-2.5 h-3.5 w-3.5 text-[#A7B09F]" />
+            <input
+              type="text"
+              value={searchQuery}
+              onChange={(e) => setSearchQuery(e.target.value)}
+              placeholder="Search code or lat, lon..."
+              aria-label="Search asset or coordinates"
+              className="w-48 rounded border border-[#344238] bg-[#101713] py-1 pl-8 pr-2 text-xs text-[#E7EBDD] placeholder-[#A7B09F]/60 focus:border-[#79845A] focus:outline-none"
+            />
+          </form>
         </div>
 
         <div className="flex flex-wrap items-center gap-1.5">
           {/* 2D / 3D Mode Switcher */}
-          <div className="inline-flex rounded-lg border border-white/10 bg-[#172235] p-0.5">
+          <div className="inline-flex rounded border border-[#344238] bg-[#101713] p-0.5">
             <button
               type="button"
               onClick={() => setViewMode("2d")}
-              className={`inline-flex items-center gap-1 rounded-md px-2.5 py-1 text-xs font-medium ${
+              className={`inline-flex items-center gap-1 rounded px-2.5 py-1 text-xs font-medium ${
                 viewMode === "2d"
-                  ? "bg-[#C8A96B] text-[#0B1220]"
-                  : "text-[#94A3B8] hover:text-[#F5F2EB]"
+                  ? "bg-[#526B45] text-[#E7EBDD]"
+                  : "text-[#A7B09F] hover:text-[#E7EBDD]"
               }`}
             >
               <MapIcon className="h-3.5 w-3.5" />
@@ -500,10 +672,10 @@ export const ForceViewMapPage: React.FC = () => {
             <button
               type="button"
               onClick={() => setViewMode("cesium")}
-              className={`inline-flex items-center gap-1 rounded-md px-2.5 py-1 text-xs font-medium ${
+              className={`inline-flex items-center gap-1 rounded px-2.5 py-1 text-xs font-medium ${
                 viewMode === "cesium"
-                  ? "bg-[#C8A96B] text-[#0B1220]"
-                  : "text-[#94A3B8] hover:text-[#F5F2EB]"
+                  ? "bg-[#526B45] text-[#E7EBDD]"
+                  : "text-[#A7B09F] hover:text-[#E7EBDD]"
               }`}
             >
               <Globe className="h-3.5 w-3.5" />
@@ -512,10 +684,10 @@ export const ForceViewMapPage: React.FC = () => {
             <button
               type="button"
               onClick={() => setViewMode("three")}
-              className={`inline-flex items-center gap-1 rounded-md px-2.5 py-1 text-xs font-medium ${
+              className={`inline-flex items-center gap-1 rounded px-2.5 py-1 text-xs font-medium ${
                 viewMode === "three"
-                  ? "bg-[#C8A96B] text-[#0B1220]"
-                  : "text-[#94A3B8] hover:text-[#F5F2EB]"
+                  ? "bg-[#526B45] text-[#E7EBDD]"
+                  : "text-[#A7B09F] hover:text-[#E7EBDD]"
               }`}
             >
               <Box className="h-3.5 w-3.5" />
@@ -528,10 +700,10 @@ export const ForceViewMapPage: React.FC = () => {
               key={st}
               type="button"
               onClick={() => setStatusFilter(st)}
-              className={`rounded-lg border px-2.5 py-1.5 text-xs font-medium capitalize transition ${
+              className={`rounded border px-2 py-1 text-[11px] font-medium uppercase tracking-wide transition ${
                 statusFilter === st
-                  ? "border-[#C8A96B] bg-[#C8A96B]/15 text-[#C8A96B]"
-                  : "border-white/10 bg-[#172235] text-[#94A3B8] hover:text-[#F5F2EB]"
+                  ? "border-[#79845A] bg-[#526B45]/30 text-[#E7EBDD]"
+                  : "border-[#344238] bg-[#202C24] text-[#A7B09F] hover:text-[#E7EBDD]"
               }`}
             >
               {st}
@@ -543,10 +715,10 @@ export const ForceViewMapPage: React.FC = () => {
               <button
                 type="button"
                 onClick={() => activateDrawMode("polygon")}
-                className={`inline-flex items-center gap-1 rounded-lg border px-2.5 py-1.5 text-xs ${
+                className={`inline-flex items-center gap-1 rounded border px-2 py-1 text-[11px] ${
                   drawMode === "polygon"
-                    ? "border-[#C8A96B] bg-[#C8A96B]/20 text-[#C8A96B]"
-                    : "border-white/10 bg-[#172235] text-[#F5F2EB]"
+                    ? "border-[#D5A441] bg-[#D5A441]/15 text-[#D5A441]"
+                    : "border-[#344238] bg-[#202C24] text-[#E7EBDD]"
                 }`}
               >
                 <Pentagon className="h-3.5 w-3.5" />
@@ -555,10 +727,10 @@ export const ForceViewMapPage: React.FC = () => {
               <button
                 type="button"
                 onClick={() => activateDrawMode("rectangle")}
-                className={`inline-flex items-center gap-1 rounded-lg border px-2.5 py-1.5 text-xs ${
+                className={`inline-flex items-center gap-1 rounded border px-2 py-1 text-[11px] ${
                   drawMode === "rectangle"
-                    ? "border-[#C8A96B] bg-[#C8A96B]/20 text-[#C8A96B]"
-                    : "border-white/10 bg-[#172235] text-[#F5F2EB]"
+                    ? "border-[#D5A441] bg-[#D5A441]/15 text-[#D5A441]"
+                    : "border-[#344238] bg-[#202C24] text-[#E7EBDD]"
                 }`}
               >
                 <Square className="h-3.5 w-3.5" />
@@ -566,27 +738,63 @@ export const ForceViewMapPage: React.FC = () => {
               </button>
               <button
                 type="button"
-                onClick={handleToggleLayer}
-                className="inline-flex items-center gap-1 rounded-lg border border-white/10 bg-[#172235] px-2.5 py-1.5 text-xs text-[#F5F2EB]"
+                onClick={handleToggleTilt}
+                className={`inline-flex items-center gap-1 rounded border px-2 py-1 text-[11px] ${
+                  isTilted
+                    ? "border-[#79845A] bg-[#526B45]/30 text-[#E7EBDD]"
+                    : "border-[#344238] bg-[#202C24] text-[#E7EBDD]"
+                }`}
+                title="Toggle 2D Top-Down / 3D Tilt"
               >
-                <Layers className="h-3.5 w-3.5 text-[#C8A96B]" />
-                {layer === "osm" ? "Satellite" : "OSM"}
+                {isTilted ? "2D Top" : "3D Tilt"}
+              </button>
+              <button
+                type="button"
+                onClick={handleResetNorth}
+                className="inline-flex items-center gap-1 rounded border border-[#344238] bg-[#202C24] px-2 py-1 text-[11px] text-[#E7EBDD]"
+                title="Reset North"
+              >
+                <Compass className="h-3.5 w-3.5 text-[#79845A]" />
+                North
+              </button>
+              <button
+                type="button"
+                onClick={handleFitAssets}
+                className="inline-flex items-center gap-1 rounded border border-[#344238] bg-[#202C24] px-2 py-1 text-[11px] text-[#E7EBDD]"
+                title="Fit Visible Assets"
+              >
+                Fit
               </button>
               <button
                 type="button"
                 onClick={handleRecenter}
-                className="inline-flex items-center gap-1 rounded-lg border border-white/10 bg-[#172235] px-2.5 py-1.5 text-xs text-[#F5F2EB]"
+                className="inline-flex items-center gap-1 rounded border border-[#344238] bg-[#202C24] px-2 py-1 text-[11px] text-[#E7EBDD]"
               >
-                <Compass className="h-3.5 w-3.5 text-[#C8A96B]" />
+                <RotateCcw className="h-3.5 w-3.5 text-[#79845A]" />
                 Center
               </button>
             </>
           )}
 
+          {viewMode !== "three" && (
+            <button
+              type="button"
+              onClick={() => setLayersOpen((o) => !o)}
+              className={`inline-flex items-center gap-1 rounded border px-2 py-1 text-[11px] ${
+                layersOpen
+                  ? "border-[#79845A] bg-[#526B45]/30 text-[#E7EBDD]"
+                  : "border-[#344238] bg-[#202C24] text-[#E7EBDD]"
+              }`}
+            >
+              <Layers className="h-3.5 w-3.5 text-[#79845A]" />
+              Layers
+            </button>
+          )}
+
           <button
             type="button"
             onClick={() => setAoiDrawerOpen((o) => !o)}
-            className="inline-flex items-center gap-1 rounded-lg border border-white/10 bg-[#172235] px-2.5 py-1.5 text-xs text-[#F5F2EB]"
+            className="inline-flex items-center gap-1 rounded border border-[#344238] bg-[#202C24] px-2 py-1 text-[11px] text-[#E7EBDD]"
           >
             AOIs ({aois.length})
           </button>
@@ -596,100 +804,191 @@ export const ForceViewMapPage: React.FC = () => {
               setGrantsOpen((o) => !o);
               void loadGrants();
             }}
-            className="inline-flex items-center gap-1 rounded-lg border border-white/10 bg-[#172235] px-2.5 py-1.5 text-xs text-[#F5F2EB]"
+            className="inline-flex items-center gap-1 rounded border border-[#344238] bg-[#202C24] px-2 py-1 text-[11px] text-[#E7EBDD]"
           >
-            <Shield className="h-3.5 w-3.5 text-[#C8A96B]" />
+            <Shield className="h-3.5 w-3.5 text-[#79845A]" />
             Privacy
           </button>
           <button
             type="button"
             onClick={fetchTelemetry}
-            className="inline-flex items-center gap-1 rounded-lg border border-white/10 bg-[#172235] px-2.5 py-1.5 text-xs text-[#F5F2EB]"
+            className="inline-flex items-center gap-1 rounded border border-[#344238] bg-[#202C24] px-2 py-1 text-[11px] text-[#E7EBDD]"
           >
-            <RefreshCw className="h-3.5 w-3.5 text-[#C8A96B]" />
+            <RefreshCw className="h-3.5 w-3.5 text-[#79845A]" />
             Sync
+          </button>
+          <button
+            type="button"
+            onClick={handleFullscreen}
+            className="inline-flex items-center rounded border border-[#344238] bg-[#202C24] p-1.5 text-[#E7EBDD]"
+            title="Fullscreen Map"
+            aria-label="Fullscreen Map"
+          >
+            <Maximize2 className="h-3.5 w-3.5" />
           </button>
         </div>
       </div>
 
       {!online && (
-        <div className="rounded-lg border border-[#F59E0B]/40 bg-[#F59E0B]/10 px-4 py-2 text-xs text-[#F59E0B]">
-          Offline mode: showing locally cached assets &amp; AOIs. Online OSM/Satellite &amp; CesiumJS imagery require network connectivity; 3D Three.js Mesh remains available offline.
+        <div className="rounded border border-[#D5A441]/50 bg-[#D5A441]/10 px-3 py-1.5 text-xs text-[#D5A441]">
+          Offline mode: showing locally cached assets &amp; AOIs. Online OSM/Satellite/Terrain &amp; CesiumJS imagery require network connectivity; 3D Three.js Mesh remains available offline.
         </div>
       )}
 
       {error && (
-        <div className="rounded-lg border border-[#EF4444]/40 bg-[#EF4444]/10 px-4 py-2 text-xs text-[#EF4444]">
+        <div className="rounded border border-[#C65B50]/50 bg-[#C65B50]/10 px-3 py-1.5 text-xs text-[#C65B50]">
           {error}
         </div>
       )}
 
-      <div className="relative flex-1 overflow-hidden rounded-xl border border-white/10 bg-[#172235]">
+      {/* Map Viewport */}
+      <div
+        ref={mapShellRef}
+        className="relative flex-1 overflow-hidden rounded border border-[#344238] bg-[#19231D]"
+      >
         {loading && assets.length === 0 && (
-          <div className="absolute inset-0 z-10 flex items-center justify-center bg-[#0B1220]/70 text-sm text-[#94A3B8]">
+          <div className="absolute inset-0 z-10 flex items-center justify-center bg-[#101713]/80 text-sm text-[#A7B09F]">
             Initializing ForceView sector telemetry...
           </div>
         )}
 
         {viewMode === "2d" && (
-          <div ref={mapContainerRef} className="h-full w-full min-h-[360px]" />
+          <>
+            <div ref={mapContainerRef} className="h-full w-full min-h-[380px]" />
+            {mouseCoords && (
+              <div className="pointer-events-none absolute bottom-2 left-2 z-10 flex items-center gap-1.5 rounded border border-[#344238] bg-[#101713]/90 px-2 py-0.5 font-mono text-[10px] text-[#A7B09F]">
+                <Crosshair className="h-3 w-3 text-[#79845A]" />
+                {mouseCoords.lat.toFixed(5)}, {mouseCoords.lon.toFixed(5)}
+              </div>
+            )}
+          </>
         )}
+
         {viewMode === "cesium" && (
           <Suspense
             fallback={
-              <div className="flex h-full items-center justify-center text-sm text-[#94A3B8]">
+              <div className="flex h-full min-h-[380px] items-center justify-center text-sm text-[#A7B09F]">
                 Loading CesiumJS 3D Globe...
               </div>
             }
           >
             <CesiumGlobeViewer
-              assets={filteredAssets}
-              aois={aois}
-              onSelectAsset={(id) => setSelectedId(id)}
+              assets={showAssetsLayer ? filteredAssets : []}
+              aois={showAoisLayer ? aois : []}
+              baseStyle={baseStyle}
+              selectedAssetId={selectedId}
+              onSelectAsset={handleSelectAsset}
             />
           </Suspense>
         )}
+
         {viewMode === "three" && (
           <Suspense
             fallback={
-              <div className="flex h-full items-center justify-center text-sm text-[#94A3B8]">
+              <div className="flex h-full min-h-[380px] items-center justify-center text-sm text-[#A7B09F]">
                 Loading Three.js Tactical Mesh...
               </div>
             }
           >
             <ThreeTacticalViewer
-              assets={filteredAssets}
-              aois={aois}
-              onSelectAsset={(id) => setSelectedId(id)}
+              assets={showAssetsLayer ? filteredAssets : []}
+              aois={showAoisLayer ? aois : []}
+              selectedAssetId={selectedId}
+              onSelectAsset={handleSelectAsset}
             />
           </Suspense>
         )}
 
+        {/* Layer Control Panel */}
+        {layersOpen && (
+          <div className="absolute right-3 top-14 z-20 w-60 rounded border border-[#344238] bg-[#19231D]/95 p-3 text-xs shadow-2xl">
+            <div className="mb-2 flex items-center justify-between">
+              <span className="font-semibold uppercase tracking-wider text-[#79845A]">
+                Map Layers &amp; Style
+              </span>
+              <button
+                type="button"
+                onClick={() => setLayersOpen(false)}
+                className="text-[#A7B09F]"
+              >
+                <X className="h-3.5 w-3.5" />
+              </button>
+            </div>
+            <div className="mb-3 grid grid-cols-2 gap-1.5">
+              {(
+                [
+                  ["osm", "Street (OSM)"],
+                  ["satellite", "Satellite"],
+                  ["hybrid", "Hybrid"],
+                  ["terrain", "Terrain"],
+                ] as const
+              ).map(([key, label]) => (
+                <button
+                  key={key}
+                  type="button"
+                  onClick={() => handleStyleChange(key)}
+                  className={`rounded border px-2 py-1 text-[11px] font-medium ${
+                    baseStyle === key
+                      ? "border-[#79845A] bg-[#526B45] text-[#E7EBDD]"
+                      : "border-[#344238] bg-[#202C24] text-[#A7B09F] hover:text-[#E7EBDD]"
+                  }`}
+                >
+                  {label}
+                </button>
+              ))}
+            </div>
+            <div className="space-y-1.5 border-t border-[#344238] pt-2">
+              <label className="flex cursor-pointer items-center justify-between text-[#E7EBDD]">
+                <span className="flex items-center gap-1.5">
+                  <Eye className="h-3.5 w-3.5 text-[#79845A]" />
+                  Fleet Assets ({filteredAssets.length})
+                </span>
+                <input
+                  type="checkbox"
+                  checked={showAssetsLayer}
+                  onChange={(e) => setShowAssetsLayer(e.target.checked)}
+                />
+              </label>
+              <label className="flex cursor-pointer items-center justify-between text-[#E7EBDD]">
+                <span className="flex items-center gap-1.5">
+                  <Eye className="h-3.5 w-3.5 text-[#D5A441]" />
+                  Sector AOIs ({aois.length})
+                </span>
+                <input
+                  type="checkbox"
+                  checked={showAoisLayer}
+                  onChange={(e) => setShowAoisLayer(e.target.checked)}
+                />
+              </label>
+            </div>
+          </div>
+        )}
+
         {/* AOI List & GeoTwin Analysis Drawer */}
         {aoiDrawerOpen && (
-          <div className="absolute left-3 top-3 z-20 w-80 rounded-xl border border-white/15 bg-[#0B1220]/95 p-4 text-xs shadow-2xl backdrop-blur">
+          <div className="absolute left-3 top-3 z-20 w-80 rounded border border-[#344238] bg-[#19231D]/95 p-4 text-xs shadow-2xl">
             <div className="mb-2 flex items-center justify-between">
-              <span className="font-semibold uppercase tracking-wider text-[#C8A96B]">
+              <span className="font-semibold uppercase tracking-wider text-[#79845A]">
                 AOIs &amp; Tactical Analysis
               </span>
               <button
                 type="button"
                 onClick={() => setAoiDrawerOpen(false)}
-                className="text-[#94A3B8]"
+                className="text-[#A7B09F]"
               >
                 <X className="h-4 w-4" />
               </button>
             </div>
             <ul className="max-h-48 space-y-2 overflow-y-auto">
               {aois.map((a) => (
-                <li key={a.id} className="rounded-lg bg-[#172235] p-2.5">
+                <li key={a.id} className="rounded border border-[#344238] bg-[#202C24] p-2.5">
                   <div className="flex items-center justify-between gap-2">
-                    <span className="font-semibold text-[#F5F2EB]">{a.name}</span>
-                    <span className="font-mono text-[10px] text-[#C8A96B]">
+                    <span className="font-semibold text-[#E7EBDD]">{a.name}</span>
+                    <span className="font-mono text-[10px] text-[#79845A]">
                       {a.area_sq_km} km²
                     </span>
                   </div>
-                  <p className="mt-0.5 text-[10px] text-[#94A3B8]">
+                  <p className="mt-0.5 text-[10px] text-[#A7B09F]">
                     {a.unit_name} • {a.created_by_name}
                   </p>
                   <div className="mt-2 flex items-center gap-2">
@@ -698,38 +997,57 @@ export const ForceViewMapPage: React.FC = () => {
                       onClick={async () => {
                         setAnalysis(await gisApi.analyzeAoi(a.id));
                       }}
-                      className="rounded border border-[#C8A96B]/40 bg-[#C8A96B]/10 px-2 py-0.5 text-[10px] font-semibold text-[#C8A96B]"
+                      className="rounded border border-[#79845A]/50 bg-[#526B45]/25 px-2 py-0.5 text-[10px] font-semibold text-[#E7EBDD]"
                     >
                       Analyze AOI
                     </button>
-                    {isCommander && (
+                    {isCommander && confirmDeleteAoiId !== a.id && (
                       <button
                         type="button"
-                        onClick={async () => {
-                          await gisApi.deleteAoi(a.id);
-                          setAois((prev) => prev.filter((x) => x.id !== a.id));
-                        }}
-                        className="rounded p-0.5 text-[#EF4444] hover:bg-[#EF4444]/10"
+                        onClick={() => setConfirmDeleteAoiId(a.id)}
+                        className="rounded p-0.5 text-[#C65B50] hover:bg-[#C65B50]/10"
                         aria-label={`Delete AOI ${a.name}`}
                       >
                         <Trash2 className="h-3.5 w-3.5" />
                       </button>
+                    )}
+                    {isCommander && confirmDeleteAoiId === a.id && (
+                      <div className="flex items-center gap-1">
+                        <button
+                          type="button"
+                          onClick={async () => {
+                            await gisApi.deleteAoi(a.id);
+                            setAois((prev) => prev.filter((x) => x.id !== a.id));
+                            setConfirmDeleteAoiId(null);
+                          }}
+                          className="rounded bg-[#C65B50] px-1.5 py-0.5 text-[10px] font-semibold text-[#E7EBDD]"
+                        >
+                          Confirm
+                        </button>
+                        <button
+                          type="button"
+                          onClick={() => setConfirmDeleteAoiId(null)}
+                          className="text-[10px] text-[#A7B09F]"
+                        >
+                          Cancel
+                        </button>
+                      </div>
                     )}
                   </div>
                 </li>
               ))}
             </ul>
             {analysis && (
-              <div className="mt-3 rounded-lg border border-[#C8A96B]/30 bg-[#172235] p-2.5">
-                <p className="font-semibold text-[#C8A96B]">{analysis.name}</p>
-                <p className="mt-1 text-[#F5F2EB]">
+              <div className="mt-3 rounded border border-[#79845A]/50 bg-[#202C24] p-2.5">
+                <p className="font-semibold text-[#79845A]">{analysis.name}</p>
+                <p className="mt-1 text-[#E7EBDD]">
                   Assets inside: {analysis.assets_inside} (Op:{" "}
                   {analysis.operational_inside}, Faulty: {analysis.faulty_inside})
                 </p>
-                <p className="mt-0.5 text-[10px] text-[#94A3B8]">
+                <p className="mt-0.5 text-[10px] text-[#A7B09F]">
                   Codes: {analysis.asset_codes.join(", ") || "None"}
                 </p>
-                <p className="mt-0.5 text-[10px] text-[#94A3B8]">
+                <p className="mt-0.5 text-[10px] text-[#A7B09F]">
                   ML Worker: {analysis.ml_worker.status}
                 </p>
               </div>
@@ -739,37 +1057,37 @@ export const ForceViewMapPage: React.FC = () => {
 
         {/* Privacy Grants Drawer */}
         {grantsOpen && (
-          <div className="absolute right-3 top-3 z-20 w-72 rounded-xl border border-white/15 bg-[#0B1220]/95 p-4 text-xs shadow-2xl backdrop-blur">
+          <div className="absolute right-3 top-3 z-20 w-72 rounded border border-[#344238] bg-[#19231D]/95 p-4 text-xs shadow-2xl">
             <div className="mb-2 flex items-center justify-between">
-              <span className="font-semibold uppercase tracking-wider text-[#C8A96B]">
+              <span className="font-semibold uppercase tracking-wider text-[#79845A]">
                 Unit Privacy &amp; Grants
               </span>
               <button
                 type="button"
                 onClick={() => setGrantsOpen(false)}
-                className="text-[#94A3B8]"
+                className="text-[#A7B09F]"
               >
                 <X className="h-4 w-4" />
               </button>
             </div>
             {isCommander && (
-              <div className="mb-3 space-y-2 border-b border-white/10 pb-3">
+              <div className="mb-3 space-y-2 border-b border-[#344238] pb-3">
                 <input
                   value={grantUnit}
                   onChange={(e) => setGrantUnit(e.target.value)}
                   placeholder="Unit name"
-                  className="w-full rounded border border-white/10 bg-[#172235] px-2 py-1 text-[#F5F2EB]"
+                  className="w-full rounded border border-[#344238] bg-[#202C24] px-2 py-1 text-[#E7EBDD]"
                 />
                 <input
                   value={grantReason}
                   onChange={(e) => setGrantReason(e.target.value)}
                   placeholder="Reason"
-                  className="w-full rounded border border-white/10 bg-[#172235] px-2 py-1 text-[#F5F2EB]"
+                  className="w-full rounded border border-[#344238] bg-[#202C24] px-2 py-1 text-[#E7EBDD]"
                 />
                 <button
                   type="button"
                   onClick={handleGrantVisibility}
-                  className="w-full rounded bg-[#C8A96B] px-2 py-1 font-semibold text-[#0B1220]"
+                  className="w-full rounded bg-[#526B45] px-2 py-1 font-semibold text-[#E7EBDD]"
                 >
                   Grant 60m Exercise Visibility
                 </button>
@@ -777,21 +1095,21 @@ export const ForceViewMapPage: React.FC = () => {
             )}
             <ul className="max-h-40 space-y-1.5 overflow-y-auto">
               {grants.length === 0 ? (
-                <li className="text-[#94A3B8]">No temporary grants issued.</li>
+                <li className="text-[#A7B09F]">No temporary grants issued.</li>
               ) : (
                 grants.map((g) => (
-                  <li key={g.id} className="rounded bg-[#172235] p-2">
+                  <li key={g.id} className="rounded border border-[#344238] bg-[#202C24] p-2">
                     <div className="flex items-center justify-between">
-                      <span className="font-semibold text-[#F5F2EB]">
+                      <span className="font-semibold text-[#E7EBDD]">
                         {g.unit_name}
                       </span>
                       <span
-                        className={g.is_active ? "text-[#22C55E]" : "text-[#94A3B8]"}
+                        className={g.is_active ? "text-[#526B45]" : "text-[#A7B09F]"}
                       >
                         {g.is_active ? "ACTIVE" : "REVOKED"}
                       </span>
                     </div>
-                    <p className="mt-0.5 text-[10px] text-[#94A3B8]">{g.reason}</p>
+                    <p className="mt-0.5 text-[10px] text-[#A7B09F]">{g.reason}</p>
                     {isCommander && g.is_active && (
                       <button
                         type="button"
@@ -799,7 +1117,7 @@ export const ForceViewMapPage: React.FC = () => {
                           await enterpriseApi.revokeVisibilityGrant(g.id);
                           await loadGrants();
                         }}
-                        className="mt-1 text-[10px] text-[#EF4444] hover:underline"
+                        className="mt-1 text-[10px] text-[#C65B50] hover:underline"
                       >
                         Revoke
                       </button>
@@ -816,9 +1134,9 @@ export const ForceViewMapPage: React.FC = () => {
           <div className="fixed inset-0 z-50 flex items-center justify-center bg-black/70 p-4">
             <form
               onSubmit={handleSaveAoi}
-              className="w-full max-w-sm space-y-3 rounded-2xl border border-white/10 bg-[#172235] p-5 shadow-2xl"
+              className="w-full max-w-sm space-y-3 rounded border border-[#344238] bg-[#202C24] p-5 shadow-2xl"
             >
-              <h2 className="text-base font-semibold text-[#F5F2EB]">
+              <h2 className="text-base font-semibold text-[#E7EBDD]">
                 Save Drawn AOI
               </h2>
               <input
@@ -828,14 +1146,14 @@ export const ForceViewMapPage: React.FC = () => {
                 value={aoiName}
                 onChange={(e) => setAoiName(e.target.value)}
                 placeholder="AOI Name"
-                className="w-full rounded-lg border border-white/10 bg-[#0B1220] px-3 py-2 text-sm text-[#F5F2EB]"
+                className="w-full rounded border border-[#344238] bg-[#101713] px-3 py-2 text-sm text-[#E7EBDD]"
               />
               <textarea
                 rows={2}
                 value={aoiNotes}
                 onChange={(e) => setAoiNotes(e.target.value)}
                 placeholder="Notes (optional)"
-                className="w-full rounded-lg border border-white/10 bg-[#0B1220] px-3 py-2 text-sm text-[#F5F2EB]"
+                className="w-full rounded border border-[#344238] bg-[#101713] px-3 py-2 text-sm text-[#E7EBDD]"
               />
               <div className="flex justify-end gap-2">
                 <button
@@ -844,14 +1162,14 @@ export const ForceViewMapPage: React.FC = () => {
                     setPendingDrawnGeom(null);
                     drawRef.current?.clear();
                   }}
-                  className="rounded-lg border border-white/10 px-3 py-1.5 text-xs text-[#94A3B8]"
+                  className="rounded border border-[#344238] px-3 py-1.5 text-xs text-[#A7B09F]"
                 >
                   Discard
                 </button>
                 <button
                   type="submit"
                   disabled={savingAoi}
-                  className="rounded-lg bg-[#C8A96B] px-3 py-1.5 text-xs font-semibold text-[#0B1220]"
+                  className="rounded bg-[#526B45] px-3 py-1.5 text-xs font-semibold text-[#E7EBDD]"
                 >
                   {savingAoi ? "Saving..." : "Save AOI"}
                 </button>
@@ -862,52 +1180,52 @@ export const ForceViewMapPage: React.FC = () => {
 
         {/* Selected Asset Slide-over Panel */}
         {selectedAsset && (
-          <div className="absolute bottom-3 left-3 right-3 z-20 rounded-xl border border-white/15 bg-[#0B1220]/95 p-4 shadow-2xl backdrop-blur sm:bottom-4 sm:left-4 sm:right-auto sm:w-80">
+          <div className="absolute bottom-3 left-3 right-3 z-20 rounded border border-[#344238] bg-[#19231D]/95 p-4 shadow-2xl sm:bottom-4 sm:left-4 sm:right-auto sm:w-80">
             <div className="flex items-start justify-between gap-2">
               <div>
-                <span className="font-mono text-xs font-semibold text-[#C8A96B]">
+                <span className="font-mono text-xs font-semibold text-[#79845A]">
                   {selectedAsset.code}
                 </span>
-                <h3 className="text-base font-semibold text-[#F5F2EB]">
+                <h3 className="text-base font-semibold text-[#E7EBDD]">
                   {selectedAsset.name}
                 </h3>
-                <p className="text-xs text-[#94A3B8]">
+                <p className="text-xs text-[#A7B09F]">
                   {selectedAsset.asset_type} • {selectedAsset.unit_name}
                 </p>
               </div>
               <button
                 type="button"
                 onClick={() => setSelectedId(null)}
-                className="rounded p-1 text-[#94A3B8] hover:bg-white/10 hover:text-[#F5F2EB]"
+                className="rounded p-1 text-[#A7B09F] hover:bg-[#202C24] hover:text-[#E7EBDD]"
                 aria-label="Close asset details"
               >
                 <X className="h-4 w-4" />
               </button>
             </div>
 
-            <div className="mt-3 flex items-center justify-between border-t border-white/10 pt-3">
-              <span className="text-xs text-[#94A3B8]">Status</span>
+            <div className="mt-3 flex items-center justify-between border-t border-[#344238] pt-3">
+              <span className="text-xs text-[#A7B09F]">Status</span>
               <StatusBadge value={selectedAsset.status} />
             </div>
 
-            <dl className="mt-3 grid grid-cols-2 gap-2.5 text-xs">
-              <div className="rounded-lg bg-[#172235] p-2.5">
-                <dt className="text-[#94A3B8]">Coordinates</dt>
-                <dd className="mt-0.5 font-mono text-[#F5F2EB]">
+            <dl className="mt-3 grid grid-cols-2 gap-2 text-xs">
+              <div className="rounded border border-[#344238] bg-[#202C24] p-2">
+                <dt className="text-[#A7B09F]">Coordinates</dt>
+                <dd className="mt-0.5 font-mono text-[#E7EBDD]">
                   {selectedAsset.latitude.toFixed(4)},{" "}
                   {selectedAsset.longitude.toFixed(4)}
                 </dd>
               </div>
-              <div className="rounded-lg bg-[#172235] p-2.5">
-                <dt className="text-[#94A3B8]">Speed / Heading</dt>
-                <dd className="mt-0.5 flex items-center gap-1 font-mono text-[#F5F2EB]">
-                  <Navigation className="h-3 w-3 text-[#C8A96B]" />
+              <div className="rounded border border-[#344238] bg-[#202C24] p-2">
+                <dt className="text-[#A7B09F]">Speed / Heading</dt>
+                <dd className="mt-0.5 flex items-center gap-1 font-mono text-[#E7EBDD]">
+                  <Navigation className="h-3 w-3 text-[#79845A]" />
                   {selectedAsset.speed_kmh} km/h ({selectedAsset.heading}°)
                 </dd>
               </div>
             </dl>
 
-            <p className="mt-3 text-[11px] text-[#94A3B8]">
+            <p className="mt-3 text-[11px] text-[#A7B09F]">
               Last updated:{" "}
               {new Date(selectedAsset.last_updated).toLocaleString()}
             </p>

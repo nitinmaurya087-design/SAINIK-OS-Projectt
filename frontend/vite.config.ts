@@ -24,8 +24,8 @@ export default defineConfig({
         name: "SAINIK OS — Tactical Asset & Command Platform",
         short_name: "SAINIK OS",
         description: "Offline-first tactical asset management, GIS, and field fault reporting",
-        theme_color: "#0B1220",
-        background_color: "#0B1220",
+        theme_color: "#101713",
+        background_color: "#101713",
         display: "standalone",
         start_url: "/",
         icons: [

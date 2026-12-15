@@ -198,10 +198,10 @@ export const AssetsPage: React.FC = () => {
     <div className="space-y-6">
       <div className="flex flex-col gap-3 sm:flex-row sm:items-center sm:justify-between">
         <div>
-          <h1 className="text-xl font-semibold text-[#F5F2EB] sm:text-2xl">
+          <h1 className="text-xl font-semibold text-[#E7EBDD] sm:text-2xl">
             Asset Management
           </h1>
-          <p className="mt-0.5 text-sm text-[#94A3B8]">
+          <p className="mt-0.5 text-sm text-[#A7B09F]">
             Fleet registry, operational readiness, and unit telemetry
           </p>
         </div>
@@ -210,29 +210,29 @@ export const AssetsPage: React.FC = () => {
           <button
             type="button"
             onClick={openCreateModal}
-            className="inline-flex items-center justify-center gap-2 rounded-lg bg-[#C8A96B] px-4 py-2 text-sm font-semibold text-[#0B1220] transition hover:bg-[#D6BA82]"
+            className="inline-flex items-center justify-center gap-2 rounded-lg bg-[#79845A] px-4 py-2 text-sm font-semibold text-[#101713] transition hover:bg-[#D6BA82]"
           >
             <Plus className="h-4 w-4" />
             Add Asset
           </button>
         ) : (
-          <span className="inline-flex items-center rounded-lg border border-white/10 bg-[#172235] px-3 py-1.5 text-xs text-[#94A3B8]">
+          <span className="inline-flex items-center rounded-lg border border-[#344238] bg-[#202C24] px-3 py-1.5 text-xs text-[#A7B09F]">
             Read-only access (Commander role required to modify fleet)
           </span>
         )}
       </div>
 
       {/* Filters */}
-      <div className="grid grid-cols-1 gap-3 rounded-xl border border-white/10 bg-[#172235] p-4 sm:grid-cols-3">
+      <div className="grid grid-cols-1 gap-3 rounded-lg border border-[#344238] bg-[#202C24] p-4 sm:grid-cols-3">
         <div className="relative">
-          <Search className="pointer-events-none absolute left-3 top-1/2 h-4 w-4 -translate-y-1/2 text-[#94A3B8]" />
+          <Search className="pointer-events-none absolute left-3 top-1/2 h-4 w-4 -translate-y-1/2 text-[#A7B09F]" />
           <input
             type="text"
             value={search}
             onChange={(e) => setSearch(e.target.value)}
             placeholder="Search by code, name, or unit..."
             aria-label="Search assets"
-            className="w-full rounded-lg border border-white/10 bg-[#0B1220] py-2 pl-9 pr-3 text-sm text-[#F5F2EB] placeholder-[#94A3B8]/60 focus:border-[#C8A96B] focus:outline-none"
+            className="w-full rounded-lg border border-[#344238] bg-[#101713] py-2 pl-9 pr-3 text-sm text-[#E7EBDD] placeholder-[#A7B09F]/60 focus:border-[#79845A] focus:outline-none"
           />
         </div>
 
@@ -240,7 +240,7 @@ export const AssetsPage: React.FC = () => {
           value={typeFilter}
           onChange={(e) => setTypeFilter(e.target.value)}
           aria-label="Filter by asset type"
-          className="rounded-lg border border-white/10 bg-[#0B1220] px-3 py-2 text-sm text-[#F5F2EB] focus:border-[#C8A96B] focus:outline-none"
+          className="rounded-lg border border-[#344238] bg-[#101713] px-3 py-2 text-sm text-[#E7EBDD] focus:border-[#79845A] focus:outline-none"
         >
           <option value="all">All Asset Types</option>
           {availableTypes.map((t) => (
@@ -254,7 +254,7 @@ export const AssetsPage: React.FC = () => {
           value={statusFilter}
           onChange={(e) => setStatusFilter(e.target.value)}
           aria-label="Filter by asset status"
-          className="rounded-lg border border-white/10 bg-[#0B1220] px-3 py-2 text-sm text-[#F5F2EB] focus:border-[#C8A96B] focus:outline-none"
+          className="rounded-lg border border-[#344238] bg-[#101713] px-3 py-2 text-sm text-[#E7EBDD] focus:border-[#79845A] focus:outline-none"
         >
           <option value="all">All Statuses</option>
           <option value="operational">Operational</option>
@@ -264,7 +264,7 @@ export const AssetsPage: React.FC = () => {
       </div>
 
       {error && (
-        <div className="rounded-xl border border-[#EF4444]/40 bg-[#EF4444]/10 p-4 text-sm text-[#EF4444]">
+        <div className="rounded-lg border border-[#C65B50]/40 bg-[#C65B50]/10 p-4 text-sm text-[#C65B50]">
           {error}
         </div>
       )}
@@ -272,26 +272,26 @@ export const AssetsPage: React.FC = () => {
       {/* Table + Detail Split */}
       <div className="grid grid-cols-1 gap-6 xl:grid-cols-3">
         <div
-          className={`overflow-hidden rounded-xl border border-white/10 bg-[#172235] ${
+          className={`overflow-hidden rounded-lg border border-[#344238] bg-[#202C24] ${
             selectedAsset ? "xl:col-span-2" : "xl:col-span-3"
           }`}
         >
           {loading ? (
-            <div className="flex h-48 items-center justify-center text-sm text-[#94A3B8]">
+            <div className="flex h-48 items-center justify-center text-sm text-[#A7B09F]">
               Loading fleet registry...
             </div>
           ) : assets.length === 0 ? (
             <div className="flex flex-col items-center justify-center py-12 text-center">
-              <Truck className="mb-2 h-8 w-8 text-[#94A3B8]/50" />
-              <p className="text-sm font-medium text-[#F5F2EB]">No assets found</p>
-              <p className="mt-1 text-xs text-[#94A3B8]">
+              <Truck className="mb-2 h-8 w-8 text-[#A7B09F]/50" />
+              <p className="text-sm font-medium text-[#E7EBDD]">No assets found</p>
+              <p className="mt-1 text-xs text-[#A7B09F]">
                 Try adjusting your search or filter criteria.
               </p>
             </div>
           ) : (
             <div className="overflow-x-auto">
               <table className="w-full min-w-[680px] text-left text-sm">
-                <thead className="border-b border-white/10 bg-[#111A2C] text-xs uppercase tracking-wider text-[#94A3B8]">
+                <thead className="border-b border-[#344238] bg-[#19231D] text-xs uppercase tracking-wider text-[#A7B09F]">
                   <tr>
                     <th className="px-4 py-3 font-medium">Code</th>
                     <th className="px-4 py-3 font-medium">Asset</th>
@@ -310,25 +310,25 @@ export const AssetsPage: React.FC = () => {
                         key={asset.id}
                         onClick={() => setSelectedAsset(asset)}
                         className={`cursor-pointer transition hover:bg-white/[0.03] ${
-                          isSelected ? "bg-[#C8A96B]/10" : ""
+                          isSelected ? "bg-[#79845A]/10" : ""
                         }`}
                       >
-                        <td className="px-4 py-3 font-mono text-xs font-semibold text-[#C8A96B]">
+                        <td className="px-4 py-3 font-mono text-xs font-semibold text-[#79845A]">
                           {asset.code}
                         </td>
-                        <td className="px-4 py-3 font-medium text-[#F5F2EB]">
+                        <td className="px-4 py-3 font-medium text-[#E7EBDD]">
                           {asset.name}
                         </td>
-                        <td className="px-4 py-3 text-xs text-[#94A3B8]">
+                        <td className="px-4 py-3 text-xs text-[#A7B09F]">
                           {asset.asset_type}
                         </td>
-                        <td className="px-4 py-3 text-xs text-[#94A3B8]">
+                        <td className="px-4 py-3 text-xs text-[#A7B09F]">
                           {asset.unit_name}
                         </td>
                         <td className="px-4 py-3">
                           <StatusBadge value={asset.status} />
                         </td>
-                        <td className="px-4 py-3 font-mono text-xs text-[#94A3B8]">
+                        <td className="px-4 py-3 font-mono text-xs text-[#A7B09F]">
                           {asset.latitude.toFixed(4)}, {asset.longitude.toFixed(4)}
                         </td>
                         <td
@@ -339,7 +339,7 @@ export const AssetsPage: React.FC = () => {
                             <button
                               type="button"
                               onClick={() => openQrModal(asset)}
-                              className="rounded p-1.5 text-[#94A3B8] hover:bg-white/10 hover:text-[#C8A96B]"
+                              className="rounded p-1.5 text-[#A7B09F] hover:bg-white/10 hover:text-[#79845A]"
                               aria-label={`QR Code for ${asset.code}`}
                             >
                               <QrCode className="h-4 w-4" />
@@ -347,7 +347,7 @@ export const AssetsPage: React.FC = () => {
                             <button
                               type="button"
                               onClick={() => setSelectedAsset(asset)}
-                              className="rounded p-1.5 text-[#94A3B8] hover:bg-white/10 hover:text-[#F5F2EB]"
+                              className="rounded p-1.5 text-[#A7B09F] hover:bg-white/10 hover:text-[#E7EBDD]"
                               aria-label={`View ${asset.code}`}
                             >
                               <Eye className="h-4 w-4" />
@@ -357,7 +357,7 @@ export const AssetsPage: React.FC = () => {
                                 <button
                                   type="button"
                                   onClick={() => openEditModal(asset)}
-                                  className="rounded p-1.5 text-[#94A3B8] hover:bg-white/10 hover:text-[#C8A96B]"
+                                  className="rounded p-1.5 text-[#A7B09F] hover:bg-white/10 hover:text-[#79845A]"
                                   aria-label={`Edit ${asset.code}`}
                                 >
                                   <Edit2 className="h-4 w-4" />
@@ -365,7 +365,7 @@ export const AssetsPage: React.FC = () => {
                                 <button
                                   type="button"
                                   onClick={() => setDeleteTarget(asset)}
-                                  className="rounded p-1.5 text-[#94A3B8] hover:bg-[#EF4444]/10 hover:text-[#EF4444]"
+                                  className="rounded p-1.5 text-[#A7B09F] hover:bg-[#C65B50]/10 hover:text-[#C65B50]"
                                   aria-label={`Delete ${asset.code}`}
                                 >
                                   <Trash2 className="h-4 w-4" />
@@ -385,23 +385,23 @@ export const AssetsPage: React.FC = () => {
 
         {/* Asset Detail Panel */}
         {selectedAsset && (
-          <div className="rounded-xl border border-white/10 bg-[#172235] p-5">
-            <div className="flex items-start justify-between gap-2 border-b border-white/10 pb-4">
+          <div className="rounded-lg border border-[#344238] bg-[#202C24] p-5">
+            <div className="flex items-start justify-between gap-2 border-b border-[#344238] pb-4">
               <div>
-                <span className="font-mono text-xs font-semibold text-[#C8A96B]">
+                <span className="font-mono text-xs font-semibold text-[#79845A]">
                   {selectedAsset.code}
                 </span>
-                <h2 className="text-lg font-semibold text-[#F5F2EB]">
+                <h2 className="text-lg font-semibold text-[#E7EBDD]">
                   {selectedAsset.name}
                 </h2>
-                <p className="text-xs text-[#94A3B8]">
+                <p className="text-xs text-[#A7B09F]">
                   {selectedAsset.asset_type} • {selectedAsset.unit_name}
                 </p>
               </div>
               <button
                 type="button"
                 onClick={() => setSelectedAsset(null)}
-                className="rounded p-1 text-[#94A3B8] hover:bg-white/10 hover:text-[#F5F2EB]"
+                className="rounded p-1 text-[#A7B09F] hover:bg-white/10 hover:text-[#E7EBDD]"
                 aria-label="Close detail panel"
               >
                 <X className="h-4 w-4" />
@@ -410,48 +410,48 @@ export const AssetsPage: React.FC = () => {
 
             <div className="mt-4 space-y-3 text-sm">
               <div className="flex items-center justify-between">
-                <span className="text-xs text-[#94A3B8]">Operational Status</span>
+                <span className="text-xs text-[#A7B09F]">Operational Status</span>
                 <StatusBadge value={selectedAsset.status} />
               </div>
 
-              <div className="rounded-lg bg-[#0B1220]/70 p-3">
-                <div className="flex items-center gap-1.5 text-xs text-[#94A3B8]">
-                  <MapPin className="h-3.5 w-3.5 text-[#C8A96B]" />
+              <div className="rounded-lg bg-[#101713]/70 p-3">
+                <div className="flex items-center gap-1.5 text-xs text-[#A7B09F]">
+                  <MapPin className="h-3.5 w-3.5 text-[#79845A]" />
                   <span>GPS Coordinates</span>
                 </div>
-                <p className="mt-1 font-mono text-sm text-[#F5F2EB]">
+                <p className="mt-1 font-mono text-sm text-[#E7EBDD]">
                   {selectedAsset.latitude.toFixed(6)}, {selectedAsset.longitude.toFixed(6)}
                 </p>
               </div>
 
               <div className="grid grid-cols-2 gap-3">
-                <div className="rounded-lg bg-[#0B1220]/70 p-3">
-                  <div className="flex items-center gap-1.5 text-xs text-[#94A3B8]">
-                    <Navigation className="h-3.5 w-3.5 text-[#C8A96B]" />
+                <div className="rounded-lg bg-[#101713]/70 p-3">
+                  <div className="flex items-center gap-1.5 text-xs text-[#A7B09F]">
+                    <Navigation className="h-3.5 w-3.5 text-[#79845A]" />
                     <span>Heading</span>
                   </div>
-                  <p className="mt-1 font-mono text-sm text-[#F5F2EB]">
+                  <p className="mt-1 font-mono text-sm text-[#E7EBDD]">
                     {selectedAsset.heading}°
                   </p>
                 </div>
-                <div className="rounded-lg bg-[#0B1220]/70 p-3">
-                  <span className="text-xs text-[#94A3B8]">Speed</span>
-                  <p className="mt-1 font-mono text-sm text-[#F5F2EB]">
+                <div className="rounded-lg bg-[#101713]/70 p-3">
+                  <span className="text-xs text-[#A7B09F]">Speed</span>
+                  <p className="mt-1 font-mono text-sm text-[#E7EBDD]">
                     {selectedAsset.speed_kmh} km/h
                   </p>
                 </div>
               </div>
 
-              <div className="border-t border-white/10 pt-3 text-xs text-[#94A3B8]">
+              <div className="border-t border-[#344238] pt-3 text-xs text-[#A7B09F]">
                 <p>
                   Last telemetry:{" "}
-                  <span className="text-[#F5F2EB]">
+                  <span className="text-[#E7EBDD]">
                     {new Date(selectedAsset.last_updated).toLocaleString()}
                   </span>
                 </p>
                 <p className="mt-1">
                   Registered:{" "}
-                  <span className="text-[#F5F2EB]">
+                  <span className="text-[#E7EBDD]">
                     {new Date(selectedAsset.created_at).toLocaleDateString()}
                   </span>
                 </p>
@@ -462,14 +462,14 @@ export const AssetsPage: React.FC = () => {
                   <button
                     type="button"
                     onClick={() => openEditModal(selectedAsset)}
-                    className="flex-1 rounded-lg border border-white/10 bg-[#0B1220] px-3 py-2 text-xs font-medium text-[#F5F2EB] hover:border-[#C8A96B]/40"
+                    className="flex-1 rounded-lg border border-[#344238] bg-[#101713] px-3 py-2 text-xs font-medium text-[#E7EBDD] hover:border-[#79845A]/40"
                   >
                     Edit Asset
                   </button>
                   <button
                     type="button"
                     onClick={() => setDeleteTarget(selectedAsset)}
-                    className="rounded-lg border border-[#EF4444]/30 bg-[#EF4444]/10 px-3 py-2 text-xs font-medium text-[#EF4444] hover:bg-[#EF4444]/20"
+                    className="rounded-lg border border-[#C65B50]/30 bg-[#C65B50]/10 px-3 py-2 text-xs font-medium text-[#C65B50] hover:bg-[#C65B50]/20"
                   >
                     Delete
                   </button>
@@ -483,15 +483,15 @@ export const AssetsPage: React.FC = () => {
       {/* Add / Edit Modal */}
       {formOpen && (
         <div className="fixed inset-0 z-50 flex items-center justify-center bg-black/70 p-4">
-          <div className="w-full max-w-lg rounded-2xl border border-white/10 bg-[#172235] p-6 shadow-2xl">
-            <div className="mb-4 flex items-center justify-between border-b border-white/10 pb-3">
-              <h2 className="text-lg font-semibold text-[#F5F2EB]">
+          <div className="w-full max-w-lg rounded-lg border border-[#344238] bg-[#202C24] p-6 shadow-2xl">
+            <div className="mb-4 flex items-center justify-between border-b border-[#344238] pb-3">
+              <h2 className="text-lg font-semibold text-[#E7EBDD]">
                 {editingAsset ? `Edit ${editingAsset.code}` : "Register New Asset"}
               </h2>
               <button
                 type="button"
                 onClick={() => setFormOpen(false)}
-                className="rounded p-1 text-[#94A3B8] hover:bg-white/10"
+                className="rounded p-1 text-[#A7B09F] hover:bg-white/10"
                 aria-label="Close modal"
               >
                 <X className="h-5 w-5" />
@@ -499,7 +499,7 @@ export const AssetsPage: React.FC = () => {
             </div>
 
             {formError && (
-              <div className="mb-4 rounded-lg border border-[#EF4444]/40 bg-[#EF4444]/10 px-3 py-2 text-xs text-[#EF4444]">
+              <div className="mb-4 rounded-lg border border-[#C65B50]/40 bg-[#C65B50]/10 px-3 py-2 text-xs text-[#C65B50]">
                 {formError}
               </div>
             )}
@@ -507,7 +507,7 @@ export const AssetsPage: React.FC = () => {
             <form onSubmit={handleSave} className="space-y-4">
               <div className="grid grid-cols-1 gap-4 sm:grid-cols-2">
                 <div>
-                  <label className="mb-1 block text-xs text-[#94A3B8]">
+                  <label className="mb-1 block text-xs text-[#A7B09F]">
                     Asset Code
                   </label>
                   <input
@@ -518,11 +518,11 @@ export const AssetsPage: React.FC = () => {
                     value={form.code}
                     onChange={(e) => setForm({ ...form, code: e.target.value })}
                     placeholder="SNK-21"
-                    className="w-full rounded-lg border border-white/10 bg-[#0B1220] px-3 py-2 text-sm text-[#F5F2EB] focus:border-[#C8A96B] focus:outline-none"
+                    className="w-full rounded-lg border border-[#344238] bg-[#101713] px-3 py-2 text-sm text-[#E7EBDD] focus:border-[#79845A] focus:outline-none"
                   />
                 </div>
                 <div>
-                  <label className="mb-1 block text-xs text-[#94A3B8]">
+                  <label className="mb-1 block text-xs text-[#A7B09F]">
                     Asset Name
                   </label>
                   <input
@@ -533,18 +533,18 @@ export const AssetsPage: React.FC = () => {
                     value={form.name}
                     onChange={(e) => setForm({ ...form, name: e.target.value })}
                     placeholder="Vajra APC-05"
-                    className="w-full rounded-lg border border-white/10 bg-[#0B1220] px-3 py-2 text-sm text-[#F5F2EB] focus:border-[#C8A96B] focus:outline-none"
+                    className="w-full rounded-lg border border-[#344238] bg-[#101713] px-3 py-2 text-sm text-[#E7EBDD] focus:border-[#79845A] focus:outline-none"
                   />
                 </div>
               </div>
 
               <div className="grid grid-cols-1 gap-4 sm:grid-cols-3">
                 <div>
-                  <label className="mb-1 block text-xs text-[#94A3B8]">Type</label>
+                  <label className="mb-1 block text-xs text-[#A7B09F]">Type</label>
                   <select
                     value={form.asset_type}
                     onChange={(e) => setForm({ ...form, asset_type: e.target.value })}
-                    className="w-full rounded-lg border border-white/10 bg-[#0B1220] px-3 py-2 text-sm text-[#F5F2EB] focus:border-[#C8A96B] focus:outline-none"
+                    className="w-full rounded-lg border border-[#344238] bg-[#101713] px-3 py-2 text-sm text-[#E7EBDD] focus:border-[#79845A] focus:outline-none"
                   >
                     {availableTypes.map((t) => (
                       <option key={t} value={t}>
@@ -554,13 +554,13 @@ export const AssetsPage: React.FC = () => {
                   </select>
                 </div>
                 <div>
-                  <label className="mb-1 block text-xs text-[#94A3B8]">Status</label>
+                  <label className="mb-1 block text-xs text-[#A7B09F]">Status</label>
                   <select
                     value={form.status}
                     onChange={(e) =>
                       setForm({ ...form, status: e.target.value as AssetStatus })
                     }
-                    className="w-full rounded-lg border border-white/10 bg-[#0B1220] px-3 py-2 text-sm text-[#F5F2EB] focus:border-[#C8A96B] focus:outline-none"
+                    className="w-full rounded-lg border border-[#344238] bg-[#101713] px-3 py-2 text-sm text-[#E7EBDD] focus:border-[#79845A] focus:outline-none"
                   >
                     <option value="operational">Operational</option>
                     <option value="faulty">Faulty</option>
@@ -568,20 +568,20 @@ export const AssetsPage: React.FC = () => {
                   </select>
                 </div>
                 <div>
-                  <label className="mb-1 block text-xs text-[#94A3B8]">Unit</label>
+                  <label className="mb-1 block text-xs text-[#A7B09F]">Unit</label>
                   <input
                     type="text"
                     required
                     value={form.unit_name}
                     onChange={(e) => setForm({ ...form, unit_name: e.target.value })}
-                    className="w-full rounded-lg border border-white/10 bg-[#0B1220] px-3 py-2 text-sm text-[#F5F2EB] focus:border-[#C8A96B] focus:outline-none"
+                    className="w-full rounded-lg border border-[#344238] bg-[#101713] px-3 py-2 text-sm text-[#E7EBDD] focus:border-[#79845A] focus:outline-none"
                   />
                 </div>
               </div>
 
               <div className="grid grid-cols-2 gap-4 sm:grid-cols-4">
                 <div>
-                  <label className="mb-1 block text-xs text-[#94A3B8]">
+                  <label className="mb-1 block text-xs text-[#A7B09F]">
                     Latitude
                   </label>
                   <input
@@ -594,11 +594,11 @@ export const AssetsPage: React.FC = () => {
                     onChange={(e) =>
                       setForm({ ...form, latitude: Number(e.target.value) })
                     }
-                    className="w-full rounded-lg border border-white/10 bg-[#0B1220] px-3 py-2 font-mono text-sm text-[#F5F2EB] focus:border-[#C8A96B] focus:outline-none"
+                    className="w-full rounded-lg border border-[#344238] bg-[#101713] px-3 py-2 font-mono text-sm text-[#E7EBDD] focus:border-[#79845A] focus:outline-none"
                   />
                 </div>
                 <div>
-                  <label className="mb-1 block text-xs text-[#94A3B8]">
+                  <label className="mb-1 block text-xs text-[#A7B09F]">
                     Longitude
                   </label>
                   <input
@@ -611,11 +611,11 @@ export const AssetsPage: React.FC = () => {
                     onChange={(e) =>
                       setForm({ ...form, longitude: Number(e.target.value) })
                     }
-                    className="w-full rounded-lg border border-white/10 bg-[#0B1220] px-3 py-2 font-mono text-sm text-[#F5F2EB] focus:border-[#C8A96B] focus:outline-none"
+                    className="w-full rounded-lg border border-[#344238] bg-[#101713] px-3 py-2 font-mono text-sm text-[#E7EBDD] focus:border-[#79845A] focus:outline-none"
                   />
                 </div>
                 <div>
-                  <label className="mb-1 block text-xs text-[#94A3B8]">
+                  <label className="mb-1 block text-xs text-[#A7B09F]">
                     Heading (°)
                   </label>
                   <input
@@ -626,11 +626,11 @@ export const AssetsPage: React.FC = () => {
                     onChange={(e) =>
                       setForm({ ...form, heading: Number(e.target.value) })
                     }
-                    className="w-full rounded-lg border border-white/10 bg-[#0B1220] px-3 py-2 font-mono text-sm text-[#F5F2EB] focus:border-[#C8A96B] focus:outline-none"
+                    className="w-full rounded-lg border border-[#344238] bg-[#101713] px-3 py-2 font-mono text-sm text-[#E7EBDD] focus:border-[#79845A] focus:outline-none"
                   />
                 </div>
                 <div>
-                  <label className="mb-1 block text-xs text-[#94A3B8]">
+                  <label className="mb-1 block text-xs text-[#A7B09F]">
                     Speed (km/h)
                   </label>
                   <input
@@ -641,23 +641,23 @@ export const AssetsPage: React.FC = () => {
                     onChange={(e) =>
                       setForm({ ...form, speed_kmh: Number(e.target.value) })
                     }
-                    className="w-full rounded-lg border border-white/10 bg-[#0B1220] px-3 py-2 font-mono text-sm text-[#F5F2EB] focus:border-[#C8A96B] focus:outline-none"
+                    className="w-full rounded-lg border border-[#344238] bg-[#101713] px-3 py-2 font-mono text-sm text-[#E7EBDD] focus:border-[#79845A] focus:outline-none"
                   />
                 </div>
               </div>
 
-              <div className="flex justify-end gap-3 border-t border-white/10 pt-4">
+              <div className="flex justify-end gap-3 border-t border-[#344238] pt-4">
                 <button
                   type="button"
                   onClick={() => setFormOpen(false)}
-                  className="rounded-lg border border-white/10 px-4 py-2 text-sm text-[#94A3B8] hover:text-[#F5F2EB]"
+                  className="rounded-lg border border-[#344238] px-4 py-2 text-sm text-[#A7B09F] hover:text-[#E7EBDD]"
                 >
                   Cancel
                 </button>
                 <button
                   type="submit"
                   disabled={saving}
-                  className="rounded-lg bg-[#C8A96B] px-4 py-2 text-sm font-semibold text-[#0B1220] hover:bg-[#D6BA82] disabled:opacity-60"
+                  className="rounded-lg bg-[#79845A] px-4 py-2 text-sm font-semibold text-[#101713] hover:bg-[#D6BA82] disabled:opacity-60"
                 >
                   {saving
                     ? "Saving..."
@@ -674,23 +674,23 @@ export const AssetsPage: React.FC = () => {
       {/* Delete Confirmation */}
       {qrAsset && (
         <div className="fixed inset-0 z-50 flex items-center justify-center bg-black/70 p-4">
-          <div className="w-full max-w-sm rounded-2xl border border-white/10 bg-[#172235] p-6 text-center shadow-2xl">
-            <h2 className="text-lg font-semibold text-[#F5F2EB]">
+          <div className="w-full max-w-sm rounded-lg border border-[#344238] bg-[#202C24] p-6 text-center shadow-2xl">
+            <h2 className="text-lg font-semibold text-[#E7EBDD]">
               Asset QR — {qrAsset.code}
             </h2>
-            <p className="mt-1 text-xs text-[#94A3B8]">
+            <p className="mt-1 text-xs text-[#A7B09F]">
               {qrAsset.name} • {qrAsset.unit_name}
             </p>
             {qrDataUrl ? (
               <img
                 src={qrDataUrl}
                 alt={`QR code for ${qrAsset.code}`}
-                className="mx-auto mt-4 rounded-xl bg-white p-2"
+                className="mx-auto mt-4 rounded-lg bg-white p-2"
               />
             ) : (
-              <p className="py-10 text-xs text-[#94A3B8]">Generating QR...</p>
+              <p className="py-10 text-xs text-[#A7B09F]">Generating QR...</p>
             )}
-            <p className="mt-3 break-all rounded bg-[#0B1220] p-2 font-mono text-[10px] text-[#94A3B8]">
+            <p className="mt-3 break-all rounded bg-[#101713] p-2 font-mono text-[10px] text-[#A7B09F]">
               {qrPayload}
             </p>
             <div className="mt-4 flex justify-center gap-2">
@@ -698,7 +698,7 @@ export const AssetsPage: React.FC = () => {
                 <a
                   href={qrDataUrl}
                   download={`${qrAsset.code}-qr.png`}
-                  className="rounded-lg bg-[#C8A96B] px-3 py-1.5 text-xs font-semibold text-[#0B1220]"
+                  className="rounded-lg bg-[#79845A] px-3 py-1.5 text-xs font-semibold text-[#101713]"
                 >
                   Download PNG
                 </a>
@@ -706,7 +706,7 @@ export const AssetsPage: React.FC = () => {
               <button
                 type="button"
                 onClick={() => setQrAsset(null)}
-                className="rounded-lg border border-white/10 px-3 py-1.5 text-xs text-[#94A3B8]"
+                className="rounded-lg border border-[#344238] px-3 py-1.5 text-xs text-[#A7B09F]"
               >
                 Close
               </button>
@@ -717,13 +717,13 @@ export const AssetsPage: React.FC = () => {
 
       {deleteTarget && (
         <div className="fixed inset-0 z-50 flex items-center justify-center bg-black/70 p-4">
-          <div className="w-full max-w-md rounded-2xl border border-white/10 bg-[#172235] p-6 shadow-2xl">
-            <h2 className="text-lg font-semibold text-[#F5F2EB]">
+          <div className="w-full max-w-md rounded-lg border border-[#344238] bg-[#202C24] p-6 shadow-2xl">
+            <h2 className="text-lg font-semibold text-[#E7EBDD]">
               Confirm Asset Removal
             </h2>
-            <p className="mt-2 text-sm text-[#94A3B8]">
+            <p className="mt-2 text-sm text-[#A7B09F]">
               Are you sure you want to remove{" "}
-              <span className="font-mono font-semibold text-[#C8A96B]">
+              <span className="font-mono font-semibold text-[#79845A]">
                 {deleteTarget.code}
               </span>{" "}
               ({deleteTarget.name})? Associated fault records will also be deleted.
@@ -732,7 +732,7 @@ export const AssetsPage: React.FC = () => {
               <button
                 type="button"
                 onClick={() => setDeleteTarget(null)}
-                className="rounded-lg border border-white/10 px-4 py-2 text-sm text-[#94A3B8] hover:text-[#F5F2EB]"
+                className="rounded-lg border border-[#344238] px-4 py-2 text-sm text-[#A7B09F] hover:text-[#E7EBDD]"
               >
                 Cancel
               </button>
@@ -740,7 +740,7 @@ export const AssetsPage: React.FC = () => {
                 type="button"
                 disabled={deleting}
                 onClick={handleDelete}
-                className="rounded-lg bg-[#EF4444] px-4 py-2 text-sm font-semibold text-white hover:bg-[#DC2626] disabled:opacity-60"
+                className="rounded-lg bg-[#C65B50] px-4 py-2 text-sm font-semibold text-white hover:bg-[#DC2626] disabled:opacity-60"
               >
                 {deleting ? "Removing..." : "Delete Asset"}
               </button>
