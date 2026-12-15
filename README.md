@@ -8,6 +8,15 @@ SAINIK OS is an offline-first tactical command, fleet telemetry, and field fault
 - **Telemetry Simulator (`backend/simulator.py`)**: Python GPS simulator that authenticates against `/auth/login` and streams position/heading/speed updates for operational mobile assets every 2.5 seconds.
 - **Frontend (`frontend/`)**: React 18 + TypeScript + Vite + Tailwind CSS + React Router + MapLibre GL JS + Recharts + Dexie.js (IndexedDB) + Vite PWA (`vite-plugin-pwa`).
 
+## Production Deployment
+
+- **Live Frontend (Vercel)**: https://sainik-os-frontend.vercel.app
+- **GitHub Repository**: https://github.com/nitinmaurya087-design/SAINIK-OS-Projectt
+- **Backend + Managed PostgreSQL Blueprint (`render.yaml`)**:
+  - Deploy `render.yaml` on Render (creates `sainik-os-api` FastAPI service + free `sainik-os-postgres` database, running `alembic upgrade head`).
+  - Set `CORS_ORIGINS=https://sainik-os-frontend.vercel.app` on the Render backend service.
+  - Set `VITE_API_BASE_URL=https://<your-render-service>.onrender.com` in Vercel Project Settings -> Environment Variables and redeploy.
+
 ## Documentation Index
 
 - [Architecture Overview](docs/ARCHITECTURE.md)

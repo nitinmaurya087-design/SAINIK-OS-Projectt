@@ -105,9 +105,17 @@ export const ForceViewMapPage: React.FC = () => {
   const mapContainerRef = useRef<HTMLDivElement | null>(null);
   const mapRef = useRef<maplibregl.Map | null>(null);
   const drawRef = useRef<TerraDraw | null>(null);
+  const mountedRef = useRef(true);
   const markersRef = useRef<
     Map<number, { marker: maplibregl.Marker; root: HTMLButtonElement }>
   >(new Map());
+
+  useEffect(() => {
+    mountedRef.current = true;
+    return () => {
+      mountedRef.current = false;
+    };
+  }, []);
 
   const [viewMode, setViewMode] = useState<"2d" | "cesium" | "three">("2d");
   const [layer, setLayer] = useState<"osm" | "satellite">("osm");
@@ -173,9 +181,13 @@ export const ForceViewMapPage: React.FC = () => {
       setError(null);
       setLastUpdated(new Date());
     } catch (err) {
-      setError(extractErrorMessage(err, "Telemetry connection interrupted"));
+      if (mountedRef.current) {
+        setError(extractErrorMessage(err, "Telemetry connection interrupted"));
+      }
     } finally {
-      setLoading(false);
+      if (mountedRef.current) {
+        setLoading(false);
+      }
     }
   }, [online]);
 
