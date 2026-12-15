@@ -28,7 +28,7 @@ class LoginRequest(BaseModel):
 
 
 class CommanderSetupRequest(BaseModel):
-    setup_secret: str = Field(..., min_length=8, max_length=128)
+    setup_secret: str = Field(..., min_length=1, max_length=128)
     email: str = Field(..., min_length=5, max_length=128)
     username: str = Field(..., min_length=3, max_length=64)
     full_name: str = Field(..., min_length=2, max_length=128)

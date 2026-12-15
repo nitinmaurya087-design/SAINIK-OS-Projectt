@@ -190,6 +190,11 @@ export const LoginPage: React.FC = () => {
                 <p className="text-[11px] text-[#A7B09F]">
                   Protected one-time provisioning: set <span className="font-mono text-[#E7EBDD]">INITIAL_SETUP_SECRET</span> on the backend, then enter your personal Commander credentials. Setup disables permanently after completion.
                 </p>
+                {setupStatus && !setupStatus.setup_configured && (
+                  <div className="rounded border border-[#D5A441]/40 bg-[#D5A441]/10 p-2 text-[11px] text-[#D5A441]">
+                    Backend status: <span className="font-mono">INITIAL_SETUP_SECRET</span> is not set in Render yet. Add it in Render Environment Variables before submitting.
+                  </div>
+                )}
                 {setupError && (
                   <div className="rounded border border-[#C65B50]/40 bg-[#C65B50]/10 p-2 text-[#C65B50]">
                     {setupError}
@@ -206,6 +211,7 @@ export const LoginPage: React.FC = () => {
                 <input
                   type="email"
                   required
+                  minLength={5}
                   value={setupEmail}
                   onChange={(e) => setSetupEmail(e.target.value)}
                   placeholder="Commander email"
@@ -215,17 +221,19 @@ export const LoginPage: React.FC = () => {
                   <input
                     type="text"
                     required
+                    minLength={3}
                     value={setupUsername}
                     onChange={(e) => setSetupUsername(e.target.value)}
-                    placeholder="Username"
+                    placeholder="Username (min 3 chars)"
                     className="w-full rounded border border-[#344238] bg-[#202C24] px-2.5 py-1.5 text-[#E7EBDD]"
                   />
                   <input
                     type="text"
                     required
+                    minLength={2}
                     value={setupName}
                     onChange={(e) => setSetupName(e.target.value)}
-                    placeholder="Full name"
+                    placeholder="Full name (min 2 chars)"
                     className="w-full rounded border border-[#344238] bg-[#202C24] px-2.5 py-1.5 text-[#E7EBDD]"
                   />
                 </div>
