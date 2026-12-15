@@ -88,6 +88,14 @@ export function extractErrorMessage(err: unknown, fallback = "Request failed"): 
   if (axios.isAxiosError(err)) {
     const detail = err.response?.data?.detail;
     if (typeof detail === "string") return detail;
+    if (Array.isArray(detail) && detail.length > 0) {
+      return detail
+        .map((item: { loc?: unknown[]; msg?: string }) => {
+          const field = Array.isArray(item.loc) ? item.loc[item.loc.length - 1] : null;
+          return field ? `${String(field)}: ${item.msg ?? "Invalid value"}` : String(item.msg ?? "Invalid value");
+        })
+        .join("; ");
+    }
     if (err.message) return err.message;
   }
   if (err instanceof Error) return err.message;
