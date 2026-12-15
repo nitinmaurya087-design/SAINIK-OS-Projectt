@@ -1,0 +1,41 @@
+# Dependencies & Virtual Environments
+node_modules/
+.venv/
+venv/
+__pycache__/
+*.pyc
+.pytest_cache/
+
+# Build & Test Outputs
+frontend/dist/
+frontend/test-results/
+frontend/playwright-report/
+coverage/
+
+# Environment & Secrets
+.env
+*.env
+!.env.example
+
+# Local Databases, Uploads, Backups & Release Archives
+*.db
+*.sqlite
+*.sqlite3
+backend/uploads/
+release/
+artifacts/
+*.zip
+*.tar.gz
+
+# Large ML Models & Map Datasets
+*.onnx
+*.pt
+*.pth
+*.safetensors
+*.bin
+*.mbtiles
+*.pmtiles
+
+# OS & Logs
+.DS_Store
+*.log

@@ -1,0 +1,55 @@
+import React from "react";
+import { BrowserRouter, Navigate, Route, Routes } from "react-router-dom";
+import { AuthProvider, useAuth } from "./context/AuthContext";
+import { NotificationProvider } from "./context/NotificationContext";
+import { Layout } from "./components/Layout";
+import { ErrorBoundary } from "./components/ErrorBoundary";
+import { ProtectedRoute } from "./components/ProtectedRoute";
+import { ToastContainer } from "./components/ToastContainer";
+import { LoginPage } from "./pages/LoginPage";
+import { DashboardPage } from "./pages/DashboardPage";
+import { ForceViewMapPage } from "./pages/ForceViewMapPage";
+import { AssetsPage } from "./pages/AssetsPage";
+import { FaultsPage } from "./pages/FaultsPage";
+import { FieldReportPage } from "./pages/FieldReportPage";
+import { InventoryPage } from "./pages/InventoryPage";
+import { MaintenancePage } from "./pages/MaintenancePage";
+
+const HomeRedirect: React.FC = () => {
+  const { user } = useAuth();
+  if (user?.role === "commander") {
+    return <DashboardPage />;
+  }
+  return <Navigate to="/field" replace />;
+};
+
+export const App: React.FC = () => {
+  return (
+    <ErrorBoundary>
+      <BrowserRouter>
+        <AuthProvider>
+          <NotificationProvider>
+            <Routes>
+              <Route path="/login" element={<LoginPage />} />
+              <Route element={<ProtectedRoute />}>
+                <Route element={<Layout />}>
+                  <Route path="/" element={<HomeRedirect />} />
+                  <Route path="/map" element={<ForceViewMapPage />} />
+                  <Route path="/assets" element={<AssetsPage />} />
+                  <Route path="/faults" element={<FaultsPage />} />
+                  <Route path="/inventory" element={<InventoryPage />} />
+                  <Route path="/maintenance" element={<MaintenancePage />} />
+                  <Route path="/field" element={<FieldReportPage />} />
+                </Route>
+              </Route>
+              <Route path="*" element={<Navigate to="/" replace />} />
+            </Routes>
+            <ToastContainer />
+          </NotificationProvider>
+        </AuthProvider>
+      </BrowserRouter>
+    </ErrorBoundary>
+  );
+};
+
+export default App;

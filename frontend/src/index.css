@@ -1,0 +1,38 @@
+@import "maplibre-gl/dist/maplibre-gl.css";
+@tailwind base;
+@tailwind components;
+@tailwind utilities;
+
+@layer base {
+  body {
+    background-color: #0B1220;
+    color: #F5F2EB;
+    font-family: "Inter", system-ui, -apple-system, sans-serif;
+  }
+}
+
+/* Custom subtle scrollbars */
+::-webkit-scrollbar {
+  width: 6px;
+  height: 6px;
+}
+::-webkit-scrollbar-track {
+  background: #0B1220;
+}
+::-webkit-scrollbar-thumb {
+  background: #273652;
+  border-radius: 3px;
+}
+::-webkit-scrollbar-thumb:hover {
+  background: #36496e;
+}
+
+/* MapLibre popup dark override */
+.maplibregl-ctrl-attrib {
+  background: rgba(11, 18, 32, 0.85) !important;
+  color: #94A3B8 !important;
+  font-size: 11px !important;
+}
+.maplibregl-ctrl-attrib a {
+  color: #C8A96B !important;
+}

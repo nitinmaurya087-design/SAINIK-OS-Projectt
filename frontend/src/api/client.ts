@@ -1,0 +1,324 @@
+import axios from "axios";
+import type {
+  Asset,
+  AssetFormPayload,
+  AuditVerifyResult,
+  DashboardSummary,
+  Fault,
+  FaultCreatePayload,
+  FaultStatus,
+  GeoAOI,
+  GeoAOIAnalysis,
+  GISAdapterStatus,
+  InventoryFormPayload,
+  InventoryItem,
+  MaintenanceRecord,
+  QrTokenResponse,
+  SparePartsRadarData,
+  StockMovement,
+  User,
+  VisibilityGrant,
+} from "../types";
+import type {
+  SyncOperationPushPayload,
+  SyncPullResponse,
+  SyncPushResponse,
+} from "../sync/syncTypes";
+
+export const API_BASE_URL =
+  import.meta.env.VITE_API_BASE_URL || "http://127.0.0.1:8000";
+
+export const POLL_INTERVAL_MS = Number(
+  import.meta.env.VITE_POLL_INTERVAL_MS || 3000
+);
+
+const TOKEN_KEY = "sainik_os_token";
+const USER_KEY = "sainik_os_user";
+
+export function getStoredToken(): string | null {
+  return localStorage.getItem(TOKEN_KEY);
+}
+
+export function setStoredSession(token: string, user: User): void {
+  localStorage.setItem(TOKEN_KEY, token);
+  localStorage.setItem(USER_KEY, JSON.stringify(user));
+}
+
+export function clearStoredSession(): void {
+  localStorage.removeItem(TOKEN_KEY);
+  localStorage.removeItem(USER_KEY);
+}
+
+export function getStoredUser(): User | null {
+  const raw = localStorage.getItem(USER_KEY);
+  if (!raw) return null;
+  try {
+    return JSON.parse(raw) as User;
+  } catch {
+    return null;
+  }
+}
+
+export const apiClient = axios.create({
+  baseURL: API_BASE_URL,
+  timeout: 10000,
+});
+
+apiClient.interceptors.request.use((config) => {
+  const token = getStoredToken();
+  if (token) {
+    config.headers.Authorization = `Bearer ${token}`;
+  }
+  return config;
+});
+
+apiClient.interceptors.response.use(
+  (res) => res,
+  (err) => {
+    if (err.response?.status === 401 && !err.config?.url?.includes("/auth/login")) {
+      clearStoredSession();
+      window.dispatchEvent(new Event("sainik:unauthorized"));
+    }
+    return Promise.reject(err);
+  }
+);
+
+export function extractErrorMessage(err: unknown, fallback = "Request failed"): string {
+  if (axios.isAxiosError(err)) {
+    const detail = err.response?.data?.detail;
+    if (typeof detail === "string") return detail;
+    if (err.message) return err.message;
+  }
+  if (err instanceof Error) return err.message;
+  return fallback;
+}
+
+export const authApi = {
+  async login(username: string, password: string) {
+    const { data } = await apiClient.post<{
+      access_token: string;
+      token_type: string;
+      user: User;
+    }>("/auth/login", { username, password });
+    return data;
+  },
+  async me() {
+    const { data } = await apiClient.get<User>("/auth/me");
+    return data;
+  },
+};
+
+export const dashboardApi = {
+  async getSummary() {
+    const { data } = await apiClient.get<DashboardSummary>("/dashboard/summary");
+    return data;
+  },
+};
+
+export const assetsApi = {
+  async list(params?: { search?: string; asset_type?: string; status?: string }) {
+    const { data } = await apiClient.get<Asset[]>("/assets", { params });
+    return data;
+  },
+  async create(payload: AssetFormPayload) {
+    const { data } = await apiClient.post<Asset>("/assets", payload);
+    return data;
+  },
+  async update(id: number, payload: Partial<AssetFormPayload>) {
+    const { data } = await apiClient.patch<Asset>(`/assets/${id}`, payload);
+    return data;
+  },
+  async remove(id: number) {
+    await apiClient.delete(`/assets/${id}`);
+  },
+};
+
+export const faultsApi = {
+  async list(params?: {
+    search?: string;
+    severity?: string;
+    status?: string;
+    asset_id?: number;
+  }) {
+    const { data } = await apiClient.get<Fault[]>("/faults", { params });
+    return data;
+  },
+  async create(payload: FaultCreatePayload) {
+    const { data } = await apiClient.post<Fault>("/faults", payload);
+    return data;
+  },
+  async updateStatus(id: number, status: FaultStatus) {
+    const { data } = await apiClient.patch<Fault>(`/faults/${id}`, { status });
+    return data;
+  },
+};
+
+export const syncApi = {
+  async push(operations: SyncOperationPushPayload[]) {
+    const { data } = await apiClient.post<SyncPushResponse>("/sync/push", {
+      operations,
+    });
+    return data;
+  },
+  async pull(since: number, limit = 50) {
+    const { data } = await apiClient.get<SyncPullResponse>("/sync/pull", {
+      params: { since, limit },
+    });
+    return data;
+  },
+};
+
+export const inventoryApi = {
+  async list(params?: {
+    search?: string;
+    category?: string;
+    stock_level?: string;
+    spare_parts_only?: boolean;
+  }) {
+    const { data } = await apiClient.get<InventoryItem[]>("/inventory", {
+      params,
+    });
+    return data;
+  },
+  async create(payload: InventoryFormPayload) {
+    const { data } = await apiClient.post<InventoryItem>("/inventory", payload);
+    return data;
+  },
+  async update(id: number, payload: Partial<InventoryFormPayload>) {
+    const { data } = await apiClient.patch<InventoryItem>(
+      `/inventory/${id}`,
+      payload
+    );
+    return data;
+  },
+  async adjust(id: number, quantity_delta: number, notes: string) {
+    const { data } = await apiClient.post<InventoryItem>(
+      `/inventory/${id}/adjust`,
+      { quantity_delta, notes }
+    );
+    return data;
+  },
+  async partAction(
+    id: number,
+    action: "reserve" | "issue" | "return",
+    quantity: number,
+    notes: string,
+    maintenance_id?: number
+  ) {
+    const { data } = await apiClient.post<InventoryItem>(
+      `/inventory/${id}/${action}`,
+      { quantity, notes, maintenance_id }
+    );
+    return data;
+  },
+  async movements(item_id?: number) {
+    const { data } = await apiClient.get<StockMovement[]>(
+      "/inventory/movements",
+      { params: item_id ? { item_id } : undefined }
+    );
+    return data;
+  },
+};
+
+export const maintenanceApi = {
+  async list(params?: { status?: string; asset_id?: number }) {
+    const { data } = await apiClient.get<MaintenanceRecord[]>("/maintenance", {
+      params,
+    });
+    return data;
+  },
+  async create(payload: {
+    asset_id: number;
+    fault_id?: number | null;
+    title: string;
+    notes: string;
+  }) {
+    const { data } = await apiClient.post<MaintenanceRecord>(
+      "/maintenance",
+      payload
+    );
+    return data;
+  },
+  async update(
+    id: number,
+    payload: { status: "authorized" | "in_progress" | "completed"; notes?: string }
+  ) {
+    const { data } = await apiClient.patch<MaintenanceRecord>(
+      `/maintenance/${id}`,
+      payload
+    );
+    return data;
+  },
+};
+
+export const enterpriseApi = {
+  async verifyAudit() {
+    const { data } = await apiClient.get<AuditVerifyResult>("/audit/verify");
+    return data;
+  },
+  async getSparePartsRadar() {
+    const { data } = await apiClient.get<SparePartsRadarData>("/inventory/radar");
+    return data;
+  },
+  async getQrToken(assetId: number) {
+    const { data } = await apiClient.get<QrTokenResponse>(
+      `/assets/${assetId}/qr-token`
+    );
+    return data;
+  },
+  async uploadFaultPhoto(faultId: number, file: Blob, filename: string) {
+    const form = new FormData();
+    form.append("file", file, filename);
+    const { data } = await apiClient.post(`/faults/${faultId}/photos`, form);
+    return data;
+  },
+  async listVisibilityGrants() {
+    const { data } = await apiClient.get<VisibilityGrant[]>("/privacy/grants");
+    return data;
+  },
+  async createVisibilityGrant(payload: {
+    unit_name: string;
+    grant_type: "sos" | "exercise";
+    reason: string;
+    duration_minutes: number;
+  }) {
+    const { data } = await apiClient.post<VisibilityGrant>(
+      "/privacy/grants",
+      payload
+    );
+    return data;
+  },
+  async revokeVisibilityGrant(grantId: number) {
+    await apiClient.post(`/privacy/grants/${grantId}/revoke`);
+  },
+};
+
+export const gisApi = {
+  async getStatus() {
+    const { data } = await apiClient.get<GISAdapterStatus>("/gis/status");
+    return data;
+  },
+  async listAois() {
+    const { data } = await apiClient.get<GeoAOI[]>("/gis/aois");
+    return data;
+  },
+  async createAoi(payload: {
+    name: string;
+    aoi_type: "polygon" | "sector" | "zone";
+    unit_name: string;
+    geometry: Record<string, unknown>;
+    notes?: string;
+  }) {
+    const { data } = await apiClient.post<GeoAOI>("/gis/aois", payload);
+    return data;
+  },
+  async deleteAoi(aoiId: number) {
+    await apiClient.delete(`/gis/aois/${aoiId}`);
+  },
+  async analyzeAoi(aoiId: number) {
+    const { data } = await apiClient.post<GeoAOIAnalysis>(
+      `/gis/aois/${aoiId}/analyze`
+    );
+    return data;
+  },
+};

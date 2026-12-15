@@ -1,0 +1,452 @@
+import React, { useCallback, useEffect, useState } from "react";
+import { Link } from "react-router-dom";
+import {
+  Activity,
+  AlertTriangle,
+  ArrowRight,
+  CheckCircle2,
+  MapPin,
+  RefreshCw,
+  ShieldCheck,
+  Truck,
+  Wrench,
+} from "lucide-react";
+import {
+  Bar,
+  BarChart,
+  Cell,
+  ResponsiveContainer,
+  Tooltip,
+  XAxis,
+  YAxis,
+} from "recharts";
+import { dashboardApi, extractErrorMessage, POLL_INTERVAL_MS } from "../api/client";
+import type { DashboardSummary } from "../types";
+import { StatusBadge } from "../components/StatusBadge";
+import { useNotifications } from "../context/NotificationContext";
+
+const STATUS_COLORS: Record<string, string> = {
+  operational: "#22C55E",
+  faulty: "#EF4444",
+  maintenance: "#F59E0B",
+};
+
+export const DashboardPage: React.FC = () => {
+  const { online, syncStats } = useNotifications();
+  const [summary, setSummary] = useState<DashboardSummary | null>(null);
+  const [loading, setLoading] = useState(true);
+  const [error, setError] = useState<string | null>(null);
+  const [lastUpdated, setLastUpdated] = useState<Date | null>(null);
+
+  const fetchSummary = useCallback(async () => {
+    try {
+      const data = await dashboardApi.getSummary();
+      setSummary(data);
+      setError(null);
+      setLastUpdated(new Date());
+    } catch (err) {
+      setError(extractErrorMessage(err, "Unable to load dashboard telemetry"));
+    } finally {
+      setLoading(false);
+    }
+  }, []);
+
+  useEffect(() => {
+    fetchSummary();
+    const timer = window.setInterval(fetchSummary, Math.max(POLL_INTERVAL_MS, 3000));
+    return () => window.clearInterval(timer);
+  }, [fetchSummary]);
+
+  if (loading && !summary) {
+    return (
+      <div className="flex h-64 items-center justify-center text-sm text-[#94A3B8]">
+        Loading command telemetry...
+      </div>
+    );
+  }
+
+  if (error && !summary) {
+    return (
+      <div className="rounded-xl border border-[#EF4444]/40 bg-[#EF4444]/10 p-6 text-sm text-[#EF4444]">
+        {error}
+      </div>
+    );
+  }
+
+  if (!summary) return null;
+
+  const kpis = [
+    {
+      label: "Total Assets",
+      value: summary.total_assets,
+      icon: Truck,
+      accent: "text-[#C8A96B]",
+    },
+    {
+      label: "Operational",
+      value: summary.operational_assets,
+      icon: CheckCircle2,
+      accent: "text-[#22C55E]",
+    },
+    {
+      label: "Faulty Assets",
+      value: summary.faulty_assets,
+      icon: AlertTriangle,
+      accent: "text-[#EF4444]",
+    },
+    {
+      label: "Maintenance",
+      value: summary.maintenance_assets,
+      icon: Wrench,
+      accent: "text-[#F59E0B]",
+    },
+    {
+      label: "Open Faults",
+      value: summary.open_faults,
+      icon: Activity,
+      accent: "text-[#EF4444]",
+    },
+    {
+      label: "Fleet Readiness",
+      value: `${summary.readiness_percentage}%`,
+      icon: ShieldCheck,
+      accent: "text-[#22C55E]",
+    },
+  ];
+
+  const chartData = summary.status_breakdown.map((item) => ({
+    name: item.status.charAt(0).toUpperCase() + item.status.slice(1),
+    status: item.status,
+    count: item.count,
+  }));
+
+  return (
+    <div className="space-y-6">
+      <div className="flex flex-col gap-3 sm:flex-row sm:items-center sm:justify-between">
+        <div>
+          <h1 className="text-xl font-semibold tracking-tight text-[#F5F2EB] sm:text-2xl">
+            Commander Operations Dashboard
+          </h1>
+          <p className="mt-0.5 text-sm text-[#94A3B8]">
+            Live fleet readiness, fault telemetry, and sector deployment overview
+          </p>
+        </div>
+        <div className="flex flex-wrap items-center gap-3">
+          {lastUpdated && (
+            <span className="font-mono text-xs text-[#94A3B8]">
+              Synced {lastUpdated.toLocaleTimeString()}
+            </span>
+          )}
+          <button
+            type="button"
+            onClick={fetchSummary}
+            className="inline-flex items-center gap-1.5 rounded-lg border border-white/10 bg-[#172235] px-3 py-1.5 text-xs font-medium text-[#F5F2EB] hover:border-[#C8A96B]/40"
+          >
+            <RefreshCw className="h-3.5 w-3.5 text-[#C8A96B]" />
+            Refresh
+          </button>
+        </div>
+      </div>
+
+      {error && (
+        <div className="rounded-lg border border-[#F59E0B]/40 bg-[#F59E0B]/10 px-4 py-2.5 text-xs text-[#F59E0B]">
+          Live sync warning: {error}
+        </div>
+      )}
+
+      {/* Offline-First Sync Telemetry Strip */}
+      <div className="flex flex-wrap items-center justify-between gap-3 rounded-xl border border-white/10 bg-[#172235] px-4 py-3 text-xs">
+        <div className="flex flex-wrap items-center gap-4">
+          <span className="flex items-center gap-1.5 font-semibold text-[#F5F2EB]">
+            <span
+              className={`h-2 w-2 rounded-full ${
+                online ? "bg-[#22C55E]" : "bg-[#F59E0B]"
+              }`}
+            />
+            {online ? "Network Online" : "Network Offline"}
+          </span>
+          <span className="font-mono text-[#94A3B8]">
+            Pending Outbox:{" "}
+            <strong className="text-[#F59E0B]">{syncStats.pending}</strong>
+          </span>
+          <span className="font-mono text-[#94A3B8]">
+            Failed:{" "}
+            <strong className="text-[#EF4444]">{syncStats.failed}</strong>
+          </span>
+          <span className="font-mono text-[#94A3B8]">
+            Conflicts:{" "}
+            <strong className="text-orange-400">{syncStats.conflict}</strong>
+          </span>
+        </div>
+        <span className="font-mono text-[#94A3B8]">
+          {syncStats.lastSuccessAt
+            ? `Last Sync: ${new Date(syncStats.lastSuccessAt).toLocaleTimeString()}`
+            : "Sync Idle"}
+        </span>
+      </div>
+
+      {/* KPI Grid */}
+      <div className="grid grid-cols-2 gap-4 sm:grid-cols-3 xl:grid-cols-6">
+        {kpis.map((kpi) => {
+          const Icon = kpi.icon;
+          return (
+            <div
+              key={kpi.label}
+              className="rounded-xl border border-white/10 bg-[#172235] p-4"
+            >
+              <div className="flex items-center justify-between">
+                <span className="text-xs font-medium text-[#94A3B8]">
+                  {kpi.label}
+                </span>
+                <Icon className={`h-4 w-4 ${kpi.accent}`} />
+              </div>
+              <p className="mt-2 font-mono text-2xl font-bold text-[#F5F2EB]">
+                {kpi.value}
+              </p>
+            </div>
+          );
+        })}
+      </div>
+
+      {/* Demo Logistics & Readiness Indicators */}
+      <div className="grid grid-cols-2 gap-4 lg:grid-cols-5">
+        <div className="rounded-xl border border-white/10 bg-[#172235] p-4">
+          <p className="text-xs text-[#94A3B8]">Readiness Score (0–100)</p>
+          <div className="mt-1 flex items-center gap-2">
+            <span className="font-mono text-xl font-bold text-[#F5F2EB]">
+              {summary.readiness_score ?? summary.readiness_percentage}
+            </span>
+            <span
+              className={`rounded-full px-2 py-0.5 text-[10px] font-bold ${
+                (summary.readiness_status || "GREEN") === "GREEN"
+                  ? "bg-[#22C55E]/20 text-[#22C55E]"
+                  : summary.readiness_status === "YELLOW"
+                  ? "bg-[#F59E0B]/20 text-[#F59E0B]"
+                  : "bg-[#EF4444]/20 text-[#EF4444]"
+              }`}
+            >
+              {summary.readiness_status || "GREEN"}
+            </span>
+          </div>
+        </div>
+        <div className="rounded-xl border border-white/10 bg-[#172235] p-4">
+          <p className="text-xs text-[#94A3B8]">Open Critical Faults</p>
+          <p className="mt-1 font-mono text-xl font-bold text-[#EF4444]">
+            {summary.open_critical_faults ?? 0}
+          </p>
+        </div>
+        <div className="rounded-xl border border-white/10 bg-[#172235] p-4">
+          <p className="text-xs text-[#94A3B8]">Low / Out-of-Stock Parts</p>
+          <p className="mt-1 font-mono text-xl font-bold text-[#F59E0B]">
+            {summary.low_stock_parts ?? 0} / {summary.out_of_stock_parts ?? 0}
+          </p>
+        </div>
+        <div className="rounded-xl border border-white/10 bg-[#172235] p-4">
+          <p className="text-xs text-[#94A3B8]">Maintenance Backlog</p>
+          <p className="mt-1 font-mono text-xl font-bold text-[#C8A96B]">
+            {summary.maintenance_backlog ?? 0}
+          </p>
+        </div>
+        <div className="rounded-xl border border-white/10 bg-[#172235] p-4">
+          <p className="text-xs text-[#94A3B8]">SHA-256 Audit Chain</p>
+          <p
+            className={`mt-1 font-mono text-sm font-bold ${
+              summary.audit_chain_valid === false
+                ? "text-[#EF4444]"
+                : "text-[#22C55E]"
+            }`}
+          >
+            {summary.audit_chain_valid === false ? "INTEGRITY ALERT" : "VERIFIED"}
+          </p>
+          <p className="mt-0.5 truncate text-[10px] text-[#94A3B8]">
+            {summary.readiness_formula || "Demo metric"}
+          </p>
+        </div>
+      </div>
+
+      {/* Quick Navigation + Status Chart */}
+      <div className="grid grid-cols-1 gap-6 lg:grid-cols-3">
+        <div className="rounded-xl border border-white/10 bg-[#172235] p-5 lg:col-span-2">
+          <div className="mb-4 flex items-center justify-between">
+            <h2 className="text-sm font-semibold uppercase tracking-wider text-[#C8A96B]">
+              Asset Status Distribution
+            </h2>
+            <Link
+              to="/assets"
+              className="inline-flex items-center gap-1 text-xs font-medium text-[#C8A96B] hover:underline"
+            >
+              Manage Assets <ArrowRight className="h-3.5 w-3.5" />
+            </Link>
+          </div>
+          <div className="h-56 w-full">
+            <ResponsiveContainer width="100%" height="100%">
+              <BarChart data={chartData} barSize={44}>
+                <XAxis
+                  dataKey="name"
+                  stroke="#94A3B8"
+                  fontSize={12}
+                  tickLine={false}
+                  axisLine={false}
+                />
+                <YAxis
+                  stroke="#94A3B8"
+                  fontSize={12}
+                  allowDecimals={false}
+                  tickLine={false}
+                  axisLine={false}
+                />
+                <Tooltip
+                  cursor={{ fill: "rgba(255,255,255,0.04)" }}
+                  contentStyle={{
+                    backgroundColor: "#0B1220",
+                    border: "1px solid rgba(255,255,255,0.12)",
+                    borderRadius: "8px",
+                    color: "#F5F2EB",
+                    fontSize: "12px",
+                  }}
+                />
+                <Bar dataKey="count" radius={[6, 6, 0, 0]}>
+                  {chartData.map((entry) => (
+                    <Cell
+                      key={entry.status}
+                      fill={STATUS_COLORS[entry.status] || "#C8A96B"}
+                    />
+                  ))}
+                </Bar>
+              </BarChart>
+            </ResponsiveContainer>
+          </div>
+        </div>
+
+        <div className="flex flex-col justify-between rounded-xl border border-white/10 bg-[#172235] p-5">
+          <div>
+            <h2 className="text-sm font-semibold uppercase tracking-wider text-[#C8A96B]">
+              Quick Command Actions
+            </h2>
+            <p className="mt-1 text-xs text-[#94A3B8]">
+              Jump directly to live sector map, fleet registry, or fault queue.
+            </p>
+            <div className="mt-4 space-y-2.5">
+              <Link
+                to="/map"
+                className="flex items-center justify-between rounded-lg border border-white/10 bg-[#0B1220]/70 px-4 py-3 text-sm font-medium text-[#F5F2EB] hover:border-[#C8A96B]/40"
+              >
+                <span>Open ForceView Live Map</span>
+                <ArrowRight className="h-4 w-4 text-[#C8A96B]" />
+              </Link>
+              <Link
+                to="/assets"
+                className="flex items-center justify-between rounded-lg border border-white/10 bg-[#0B1220]/70 px-4 py-3 text-sm font-medium text-[#F5F2EB] hover:border-[#C8A96B]/40"
+              >
+                <span>Inspect All Assets</span>
+                <ArrowRight className="h-4 w-4 text-[#C8A96B]" />
+              </Link>
+              <Link
+                to="/faults"
+                className="flex items-center justify-between rounded-lg border border-white/10 bg-[#0B1220]/70 px-4 py-3 text-sm font-medium text-[#F5F2EB] hover:border-[#C8A96B]/40"
+              >
+                <span>Review Fault Queue</span>
+                <ArrowRight className="h-4 w-4 text-[#C8A96B]" />
+              </Link>
+            </div>
+          </div>
+        </div>
+      </div>
+
+      {/* Recent Faults & Recent Positions */}
+      <div className="grid grid-cols-1 gap-6 lg:grid-cols-2">
+        <div className="rounded-xl border border-white/10 bg-[#172235] p-5">
+          <div className="mb-4 flex items-center justify-between">
+            <h2 className="text-sm font-semibold uppercase tracking-wider text-[#C8A96B]">
+              Recent Fault Reports
+            </h2>
+            <Link
+              to="/faults"
+              className="text-xs font-medium text-[#C8A96B] hover:underline"
+            >
+              View All
+            </Link>
+          </div>
+          {summary.recent_faults.length === 0 ? (
+            <p className="py-6 text-center text-sm text-[#94A3B8]">
+              No fault reports recorded.
+            </p>
+          ) : (
+            <div className="space-y-2.5">
+              {summary.recent_faults.map((fault) => (
+                <div
+                  key={fault.id}
+                  className="flex items-center justify-between gap-3 rounded-lg border border-white/5 bg-[#0B1220]/60 px-3.5 py-2.5"
+                >
+                  <div className="min-w-0">
+                    <div className="flex items-center gap-2">
+                      <span className="font-mono text-xs font-semibold text-[#C8A96B]">
+                        {fault.asset_code}
+                      </span>
+                      <span className="truncate text-sm font-medium text-[#F5F2EB]">
+                        {fault.title}
+                      </span>
+                    </div>
+                    <p className="mt-0.5 text-xs text-[#94A3B8]">
+                      {fault.reported_by_name} •{" "}
+                      {new Date(fault.created_at).toLocaleString()}
+                    </p>
+                  </div>
+                  <div className="flex shrink-0 items-center gap-2">
+                    <StatusBadge value={fault.severity} />
+                    <StatusBadge value={fault.status} />
+                  </div>
+                </div>
+              ))}
+            </div>
+          )}
+        </div>
+
+        <div className="rounded-xl border border-white/10 bg-[#172235] p-5">
+          <div className="mb-4 flex items-center justify-between">
+            <h2 className="text-sm font-semibold uppercase tracking-wider text-[#C8A96B]">
+              Recent Position Updates
+            </h2>
+            <Link
+              to="/map"
+              className="text-xs font-medium text-[#C8A96B] hover:underline"
+            >
+              Live Map
+            </Link>
+          </div>
+          {summary.recent_positions.length === 0 ? (
+            <p className="py-6 text-center text-sm text-[#94A3B8]">
+              No telemetry received yet.
+            </p>
+          ) : (
+            <div className="space-y-2.5">
+              {summary.recent_positions.map((asset) => (
+                <div
+                  key={asset.id}
+                  className="flex items-center justify-between gap-3 rounded-lg border border-white/5 bg-[#0B1220]/60 px-3.5 py-2.5"
+                >
+                  <div className="flex min-w-0 items-center gap-3">
+                    <MapPin className="h-4 w-4 shrink-0 text-[#C8A96B]" />
+                    <div className="min-w-0">
+                      <p className="truncate text-sm font-medium text-[#F5F2EB]">
+                        <span className="font-mono text-xs text-[#C8A96B]">
+                          {asset.code}
+                        </span>{" "}
+                        {asset.name}
+                      </p>
+                      <p className="font-mono text-xs text-[#94A3B8]">
+                        {asset.latitude.toFixed(4)}, {asset.longitude.toFixed(4)} •{" "}
+                        {asset.speed_kmh} km/h
+                      </p>
+                    </div>
+                  </div>
+                  <StatusBadge value={asset.status} />
+                </div>
+              ))}
+            </div>
+          )}
+        </div>
+      </div>
+    </div>
+  );
+};

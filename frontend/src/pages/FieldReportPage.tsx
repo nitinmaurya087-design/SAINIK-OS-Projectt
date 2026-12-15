@@ -1,0 +1,994 @@
+import React, { useCallback, useEffect, useRef, useState } from "react";
+import {
+  AlertCircle,
+  AlertTriangle,
+  Camera,
+  CheckCircle2,
+  Clock,
+  Mic,
+  MicOff,
+  QrCode,
+  RefreshCw,
+  Send,
+  Wifi,
+  WifiOff,
+  Wrench,
+} from "lucide-react";
+import { assetsApi, enterpriseApi, extractErrorMessage } from "../api/client";
+import { db } from "../db/database";
+import { compressImageFile, dataUrlToBlob } from "../utils/imageCompress";
+import { StatusBadge } from "../components/StatusBadge";
+import { useAuth } from "../context/AuthContext";
+import { useNotifications } from "../context/NotificationContext";
+import {
+  cacheAssetsLocally,
+  createFaultOfflineFirst,
+  getCachedAssets,
+  listLocalFaults,
+} from "../db/faultRepository";
+import { listAllOutboxOperations } from "../db/outboxRepository";
+import type { LocalFault, LocalSyncStatus, OutboxOperation } from "../db/schema";
+import {
+  acceptServerState,
+  retryOperation,
+  retryWithLatestVersion,
+} from "../sync/conflictResolver";
+import type { Asset, FaultSeverity } from "../types";
+
+const SEVERITIES: { value: FaultSeverity; label: string; hint: string }[] = [
+  { value: "low", label: "Low", hint: "Minor issue, unit remains mission-capable" },
+  { value: "medium", label: "Medium", hint: "Degraded performance, schedule repair" },
+  { value: "high", label: "High", hint: "Major fault, immediate attention needed" },
+  { value: "critical", label: "Critical", hint: "Unit immobilized or safety hazard" },
+];
+
+const SYNC_BADGE_STYLES: Record<LocalSyncStatus, string> = {
+  PENDING: "border-[#F59E0B]/40 bg-[#F59E0B]/15 text-[#F59E0B]",
+  SYNCING: "border-[#C8A96B]/40 bg-[#C8A96B]/15 text-[#C8A96B]",
+  SYNCED: "border-[#22C55E]/40 bg-[#22C55E]/15 text-[#22C55E]",
+  FAILED: "border-[#EF4444]/40 bg-[#EF4444]/15 text-[#EF4444]",
+  CONFLICT: "border-orange-500/40 bg-orange-500/15 text-orange-400",
+};
+
+export const FieldReportPage: React.FC = () => {
+  const { user } = useAuth();
+  const {
+    online,
+    syncStats,
+    isSyncing,
+    pushToast,
+    markFaultSeen,
+    refreshSyncStats,
+    triggerManualSync,
+  } = useNotifications();
+
+  const [assets, setAssets] = useState<Asset[]>([]);
+  const [loadingAssets, setLoadingAssets] = useState(true);
+  const [loadError, setLoadError] = useState<string | null>(null);
+
+  const [assetId, setAssetId] = useState<string>("");
+  const [title, setTitle] = useState("");
+  const [description, setDescription] = useState("");
+  const [severity, setSeverity] = useState<FaultSeverity>("medium");
+
+  const [submitting, setSubmitting] = useState(false);
+  const [submitError, setSubmitError] = useState<string | null>(null);
+  const [statusNotice, setStatusNotice] = useState<{
+    variant: "success" | "offline" | "warning";
+    text: string;
+  } | null>(null);
+
+  const [localFaults, setLocalFaults] = useState<LocalFault[]>([]);
+  const [outboxByLocalId, setOutboxByLocalId] = useState<
+    Record<string, OutboxOperation>
+  >({});
+
+  // Optional QR code manual/paste lookup + live camera scanner
+  const [qrInput, setQrInput] = useState("");
+  const [scannerOpen, setScannerOpen] = useState(false);
+  const [scannerFacing, setScannerFacing] = useState<"environment" | "user">("environment");
+  const [scannerError, setScannerError] = useState<string | null>(null);
+  const videoRef = useRef<HTMLVideoElement | null>(null);
+  const streamRef = useRef<MediaStream | null>(null);
+  const scanTimerRef = useRef<number | null>(null);
+  const lastScannedRef = useRef<string>("");
+
+  // Optional voice-to-text state (Web Speech API)
+  const [voiceLang, setVoiceLang] = useState<"en-IN" | "hi-IN">("en-IN");
+  const [listening, setListening] = useState(false);
+  const [voiceError, setVoiceError] = useState<string | null>(null);
+  const recognitionRef = useRef<{ stop: () => void } | null>(null);
+  // Optional offline-capable photo attachment
+  const [pendingPhoto, setPendingPhoto] = useState<{
+    dataUrl: string;
+    contentType: string;
+    sizeBytes: number;
+    filename: string;
+  } | null>(null);
+  const [queuedPhotoCount, setQueuedPhotoCount] = useState(0);
+
+  const flushPhotoQueue = useCallback(async () => {
+    if (!online) return;
+    const photos = await db.photoQueue.where("status").equals("PENDING").toArray();
+    for (const ph of photos) {
+      let serverId = ph.fault_server_id;
+      if (!serverId) {
+        const lf = await db.faults.get(ph.fault_local_id);
+        serverId = lf?.server_id ?? null;
+      }
+      if (!serverId) continue;
+      try {
+        await db.photoQueue.update(ph.photo_id, { fault_server_id: serverId, status: "SYNCING" });
+        const blob = dataUrlToBlob(ph.data_url, ph.content_type);
+        await enterpriseApi.uploadFaultPhoto(serverId, blob, ph.filename);
+        await db.photoQueue.update(ph.photo_id, { status: "SYNCED", last_error: null });
+      } catch (err) {
+        await db.photoQueue.update(ph.photo_id, {
+          status: "PENDING",
+          last_error: extractErrorMessage(err, "Photo upload retry pending"),
+        });
+      }
+    }
+    const remaining = await db.photoQueue.where("status").equals("PENDING").count();
+    setQueuedPhotoCount(remaining);
+  }, [online]);
+
+  const stopCameraScanner = useCallback(() => {
+    if (scanTimerRef.current !== null) {
+      window.clearInterval(scanTimerRef.current);
+      scanTimerRef.current = null;
+    }
+    if (streamRef.current) {
+      streamRef.current.getTracks().forEach((t) => t.stop());
+      streamRef.current = null;
+    }
+    if (videoRef.current) {
+      videoRef.current.srcObject = null;
+    }
+    setScannerOpen(false);
+  }, []);
+
+  useEffect(() => {
+    return () => {
+      stopCameraScanner();
+      recognitionRef.current?.stop();
+    };
+  }, [stopCameraScanner]);
+
+  const applyDecodedQr = useCallback(
+    (raw: string): boolean => {
+      const trimmed = raw.trim();
+      if (!trimmed) return false;
+      let code = trimmed;
+      try {
+        const parsed = JSON.parse(trimmed);
+        if (parsed && typeof parsed.code === "string") {
+          code = parsed.code;
+        }
+      } catch {
+        // Plain asset code fallback
+      }
+      const found = assets.find((a) => a.code.toLowerCase() === code.toLowerCase());
+      if (found) {
+        setAssetId(String(found.id));
+        setQrInput("");
+        pushToast({
+          title: "Asset Selected",
+          message: `${found.code} — ${found.name}`,
+          variant: "success",
+        });
+        return true;
+      }
+      pushToast({
+        title: "Asset Not Found",
+        message: `No asset matching "${code}"`,
+        variant: "warning",
+      });
+      return false;
+    },
+    [assets, pushToast]
+  );
+
+  const handleQrApply = () => {
+    applyDecodedQr(qrInput);
+  };
+
+  const startCameraScanner = async (facing: "environment" | "user" = scannerFacing) => {
+    setScannerError(null);
+    lastScannedRef.current = "";
+    if (typeof navigator === "undefined" || !navigator.mediaDevices?.getUserMedia) {
+      setScannerError("Camera API unavailable in this browser. Use manual code or QR paste below.");
+      setScannerOpen(true);
+      return;
+    }
+    try {
+      stopCameraScanner();
+      setScannerOpen(true);
+      const stream = await navigator.mediaDevices.getUserMedia({
+        video: { facingMode: facing },
+      });
+      streamRef.current = stream;
+      if (videoRef.current) {
+        videoRef.current.srcObject = stream;
+        await videoRef.current.play();
+      }
+      const BD = (window as unknown as {
+        BarcodeDetector?: new (opts: { formats: string[] }) => {
+          detect: (el: HTMLVideoElement) => Promise<Array<{ rawValue?: string }>>;
+        };
+      }).BarcodeDetector;
+      if (!BD) {
+        setScannerError("BarcodeDetector unsupported by this browser. Use manual code or QR paste.");
+        return;
+      }
+      const detector = new BD({ formats: ["qr_code"] });
+      scanTimerRef.current = window.setInterval(async () => {
+        if (!videoRef.current) return;
+        try {
+          const codes = await detector.detect(videoRef.current);
+          const value = codes[0]?.rawValue || "";
+          if (value && value !== lastScannedRef.current) {
+            lastScannedRef.current = value;
+            if (applyDecodedQr(value)) {
+              stopCameraScanner();
+            }
+          }
+        } catch {
+          // Ignore single-frame detection errors
+        }
+      }, 450);
+    } catch {
+      setScannerError("Camera permission denied or no camera detected. Use manual code fallback.");
+    }
+  };
+
+  const handleVoiceToggle = () => {
+    setVoiceError(null);
+    if (listening) {
+      recognitionRef.current?.stop();
+      setListening(false);
+      return;
+    }
+    const win = window as unknown as {
+      SpeechRecognition?: new () => {
+        lang: string;
+        interimResults: boolean;
+        onresult: (e: { results: ArrayLike<ArrayLike<{ transcript: string }>> }) => void;
+        onerror: (e: { error?: string }) => void;
+        onend: () => void;
+        start: () => void;
+        stop: () => void;
+      };
+      webkitSpeechRecognition?: new () => {
+        lang: string;
+        interimResults: boolean;
+        onresult: (e: { results: ArrayLike<ArrayLike<{ transcript: string }>> }) => void;
+        onerror: (e: { error?: string }) => void;
+        onend: () => void;
+        start: () => void;
+        stop: () => void;
+      };
+    };
+    const SR = win.SpeechRecognition || win.webkitSpeechRecognition;
+    if (!SR) {
+      setVoiceError("Speech recognition unavailable in this browser. Use manual text input.");
+      pushToast({
+        title: "Voice Input Unavailable",
+        message: "Browser does not support Web Speech API. Use text input instead.",
+        variant: "info",
+      });
+      return;
+    }
+    try {
+      const rec = new SR();
+      rec.lang = voiceLang;
+      rec.interimResults = false;
+      rec.onresult = (event) => {
+        const transcript = (event.results[0]?.[0]?.transcript || "").trim();
+        if (transcript) {
+          setDescription((prev) => (prev ? `${prev} ${transcript}` : transcript));
+        } else {
+          setVoiceError("Empty transcript received. Please try speaking again.");
+        }
+      };
+      rec.onerror = (e) => {
+        setVoiceError(`Voice recognition error: ${e?.error || "interrupted"}.`);
+        setListening(false);
+      };
+      rec.onend = () => {
+        setListening(false);
+        recognitionRef.current = null;
+      };
+      recognitionRef.current = rec;
+      setListening(true);
+      rec.start();
+    } catch {
+      setVoiceError("Unable to start microphone. Check browser permissions.");
+      setListening(false);
+    }
+  };
+
+  const handlePhotoSelect = async (e: React.ChangeEvent<HTMLInputElement>) => {
+    const file = e.target.files?.[0];
+    if (!file) return;
+    try {
+      const compressed = await compressImageFile(file);
+      setPendingPhoto(compressed);
+    } catch (err) {
+      pushToast({
+        title: "Photo Rejected",
+        message: extractErrorMessage(err, "Invalid image"),
+        variant: "error",
+      });
+    }
+  };
+
+  const loadLocalHistory = useCallback(async () => {
+    try {
+      const [faults, ops] = await Promise.all([
+        listLocalFaults(),
+        listAllOutboxOperations(),
+      ]);
+      setLocalFaults(faults);
+      const map: Record<string, OutboxOperation> = {};
+      for (const op of ops) {
+        map[op.local_id] = op;
+      }
+      setOutboxByLocalId(map);
+    } catch {
+      // Ignore if IndexedDB unavailable
+    }
+  }, []);
+
+  const fetchAssets = useCallback(async () => {
+    if (!online) {
+      const cached = await getCachedAssets();
+      if (cached.length > 0) {
+        setAssets(cached);
+        setAssetId((prev) => prev || String(cached[0].id));
+        setLoadError(null);
+      } else {
+        setLoadError("Offline mode: no cached asset list available yet.");
+      }
+      setLoadingAssets(false);
+      return;
+    }
+
+    try {
+      const data = await assetsApi.list();
+      setAssets(data);
+      await cacheAssetsLocally(data);
+      setLoadError(null);
+      if (data.length > 0) {
+        setAssetId((prev) => prev || String(data[0].id));
+      }
+    } catch (err) {
+      const cached = await getCachedAssets();
+      if (cached.length > 0) {
+        setAssets(cached);
+        setAssetId((prev) => prev || String(cached[0].id));
+        setLoadError(null);
+      } else {
+        setLoadError(extractErrorMessage(err, "Unable to load assigned assets"));
+      }
+    } finally {
+      setLoadingAssets(false);
+    }
+  }, [online]);
+
+  useEffect(() => {
+    void fetchAssets();
+    void loadLocalHistory();
+  }, [fetchAssets, loadLocalHistory]);
+
+  useEffect(() => {
+    const handleSyncUpdated = () => {
+      void loadLocalHistory();
+    };
+    window.addEventListener("sainik:sync-updated", handleSyncUpdated);
+    return () =>
+      window.removeEventListener("sainik:sync-updated", handleSyncUpdated);
+  }, [loadLocalHistory]);
+
+  const selectedAsset = assets.find((a) => String(a.id) === assetId) || null;
+
+  const handleSubmit = async (e: React.FormEvent) => {
+    e.preventDefault();
+    if (!assetId || submitting) return;
+
+    setSubmitError(null);
+    setStatusNotice(null);
+    setSubmitting(true);
+    try {
+      const { fault } = await createFaultOfflineFirst({
+        asset_id: Number(assetId),
+        asset_code: selectedAsset?.code,
+        asset_name: selectedAsset?.name,
+        base_version: selectedAsset?.version ?? null,
+        title,
+        description,
+        severity,
+      });
+
+      if (pendingPhoto) {
+        await db.photoQueue.add({
+          photo_id: `ph-${Date.now()}-${Math.random().toString(36).slice(2, 7)}`,
+          fault_local_id: fault.local_id,
+          fault_server_id: null,
+          filename: pendingPhoto.filename,
+          content_type: pendingPhoto.contentType,
+          data_url: pendingPhoto.dataUrl,
+          size_bytes: pendingPhoto.sizeBytes,
+          status: "PENDING",
+          last_error: null,
+          created_at: new Date().toISOString(),
+        });
+        setPendingPhoto(null);
+        setQueuedPhotoCount(await db.photoQueue.where("status").equals("PENDING").count());
+      }
+
+      setTitle("");
+      setDescription("");
+      setSeverity("medium");
+      await Promise.all([loadLocalHistory(), refreshSyncStats()]);
+
+      if (!online) {
+        setStatusNotice({
+          variant: "offline",
+          text: `Saved locally (PENDING) for ${fault.asset_code || `Asset #${fault.asset_id}`}. Offline mode active — report will sync automatically when connectivity returns.`,
+        });
+        pushToast({
+          title: "Saved Locally (Offline)",
+          message: `${fault.title} queued in IndexedDB outbox.`,
+          variant: "warning",
+        });
+        return;
+      }
+
+      const report = await triggerManualSync();
+      report.syncedServerIds.forEach((id) => markFaultSeen(id));
+      await flushPhotoQueue();
+      await loadLocalHistory();
+
+      if (report.accepted > 0 || report.duplicates > 0) {
+        setStatusNotice({
+          variant: "success",
+          text: `Report synchronized to Command Operations (Server ID #${report.syncedServerIds[0] ?? "confirmed"}).`,
+        });
+        pushToast({
+          title: `Fault Synced (${fault.asset_code || "Asset"})`,
+          message: `${fault.title} confirmed by Command server.`,
+          variant: "success",
+        });
+      } else if (report.conflicts > 0) {
+        setStatusNotice({
+          variant: "warning",
+          text: "Asset version conflict detected. Review conflict details below before retrying.",
+        });
+      } else {
+        setStatusNotice({
+          variant: "warning",
+          text: "Saved locally in outbox. Automatic retry scheduled.",
+        });
+      }
+    } catch (err) {
+      const msg = extractErrorMessage(err, "Failed to save fault report locally");
+      setSubmitError(msg);
+      pushToast({
+        title: "Save Failed",
+        message: msg,
+        variant: "error",
+      });
+    } finally {
+      setSubmitting(false);
+    }
+  };
+
+  const handleManualSync = async () => {
+    const report = await triggerManualSync();
+    await loadLocalHistory();
+    if (report.skipped) {
+      pushToast({
+        title: "Sync Skipped",
+        message:
+          report.reason === "offline"
+            ? "Device is offline. Queued reports remain safe locally."
+            : "Sign in required to synchronize.",
+        variant: "warning",
+      });
+      return;
+    }
+    pushToast({
+      title: "Synchronization Complete",
+      message: `Synced ${report.accepted + report.duplicates}, conflicts ${report.conflicts}, failed ${report.failed}.`,
+      variant: report.failed > 0 || report.conflicts > 0 ? "warning" : "success",
+    });
+  };
+
+  const handleRetryOp = async (op: OutboxOperation, useServerVersion = false) => {
+    if (useServerVersion) {
+      await retryWithLatestVersion(op);
+    } else {
+      await retryOperation(op);
+    }
+    await Promise.all([loadLocalHistory(), refreshSyncStats()]);
+    if (online) {
+      await triggerManualSync();
+      await loadLocalHistory();
+    }
+  };
+
+  return (
+    <div className="mx-auto max-w-3xl space-y-5">
+      {/* Header + Network / Sync Bar */}
+      <div className="flex flex-col gap-3 sm:flex-row sm:items-center sm:justify-between">
+        <div>
+          <h1 className="text-xl font-semibold text-[#F5F2EB] sm:text-2xl">
+            Technician Field Reporting
+          </h1>
+          <p className="mt-0.5 text-sm text-[#94A3B8]">
+            Offline-first fault reporting with atomic IndexedDB outbox sync
+          </p>
+        </div>
+
+        <div className="flex flex-wrap items-center gap-2">
+          <span
+            className={`inline-flex items-center gap-1.5 rounded-full border px-3 py-1 text-xs font-semibold ${
+              online
+                ? "border-[#22C55E]/40 bg-[#22C55E]/15 text-[#22C55E]"
+                : "border-[#F59E0B]/40 bg-[#F59E0B]/15 text-[#F59E0B]"
+            }`}
+          >
+            {online ? (
+              <Wifi className="h-3.5 w-3.5" />
+            ) : (
+              <WifiOff className="h-3.5 w-3.5" />
+            )}
+            {online ? "ONLINE" : "OFFLINE"}
+          </span>
+
+          <div className="hidden items-center gap-1.5 rounded-lg border border-white/10 bg-[#172235] px-3 py-1 text-xs text-[#94A3B8] sm:flex">
+            <Wrench className="h-3.5 w-3.5 text-[#C8A96B]" />
+            <span>{user?.full_name}</span>
+          </div>
+        </div>
+      </div>
+
+      {/* Sync Status Strip */}
+      <div className="flex flex-col gap-3 rounded-xl border border-white/10 bg-[#172235] p-4 sm:flex-row sm:items-center sm:justify-between">
+        <div className="flex flex-wrap items-center gap-3 text-xs">
+          <span className="rounded-md bg-[#0B1220] px-2.5 py-1 font-mono text-[#F59E0B]">
+            Pending: {syncStats.pending}
+          </span>
+          {syncStats.failed > 0 && (
+            <span className="rounded-md bg-[#0B1220] px-2.5 py-1 font-mono text-[#EF4444]">
+              Failed: {syncStats.failed}
+            </span>
+          )}
+          {syncStats.conflict > 0 && (
+            <span className="rounded-md bg-[#0B1220] px-2.5 py-1 font-mono text-orange-400">
+              Conflicts: {syncStats.conflict}
+            </span>
+          )}
+          <span className="flex items-center gap-1 text-[#94A3B8]">
+            <Clock className="h-3.5 w-3.5" />
+            {syncStats.lastSuccessAt
+              ? `Last sync: ${new Date(syncStats.lastSuccessAt).toLocaleTimeString()}`
+              : "Not synced yet"}
+          </span>
+        </div>
+
+        <button
+          type="button"
+          disabled={!online || isSyncing}
+          onClick={handleManualSync}
+          className="inline-flex items-center justify-center gap-1.5 rounded-lg border border-[#C8A96B]/40 bg-[#C8A96B]/10 px-3 py-1.5 text-xs font-semibold text-[#C8A96B] transition hover:bg-[#C8A96B]/20 disabled:opacity-50"
+        >
+          <RefreshCw className={`h-3.5 w-3.5 ${isSyncing ? "animate-spin" : ""}`} />
+          {isSyncing ? "Syncing..." : "Sync Now"}
+        </button>
+      </div>
+
+      {loadError && (
+        <div className="rounded-xl border border-[#EF4444]/40 bg-[#EF4444]/10 p-4 text-sm text-[#EF4444]">
+          {loadError}
+        </div>
+      )}
+
+      {statusNotice && (
+        <div
+          role="status"
+          className={`flex items-start gap-3 rounded-xl border p-4 text-sm ${
+            statusNotice.variant === "success"
+              ? "border-[#22C55E]/40 bg-[#22C55E]/10 text-[#22C55E]"
+              : statusNotice.variant === "offline"
+              ? "border-[#F59E0B]/40 bg-[#F59E0B]/10 text-[#F59E0B]"
+              : "border-orange-500/40 bg-orange-500/10 text-orange-400"
+          }`}
+        >
+          {statusNotice.variant === "success" ? (
+            <CheckCircle2 className="mt-0.5 h-5 w-5 shrink-0" />
+          ) : (
+            <AlertTriangle className="mt-0.5 h-5 w-5 shrink-0" />
+          )}
+          <span>{statusNotice.text}</span>
+        </div>
+      )}
+
+      {submitError && (
+        <div
+          role="alert"
+          className="flex items-start gap-3 rounded-xl border border-[#EF4444]/40 bg-[#EF4444]/10 p-4 text-sm text-[#EF4444]"
+        >
+          <AlertCircle className="mt-0.5 h-5 w-5 shrink-0" />
+          <span>{submitError}</span>
+        </div>
+      )}
+
+      {/* Fault Form */}
+      <form
+        onSubmit={handleSubmit}
+        className="space-y-5 rounded-2xl border border-white/10 bg-[#172235] p-5 sm:p-6"
+      >
+        <div>
+          <label
+            htmlFor="field-asset"
+            className="mb-1.5 block text-xs font-medium uppercase tracking-wider text-[#94A3B8]"
+          >
+            Select Asset
+          </label>
+          {loadingAssets ? (
+            <div className="rounded-lg border border-white/10 bg-[#0B1220] px-3 py-3 text-sm text-[#94A3B8]">
+              Loading permitted assets...
+            </div>
+          ) : (
+            <select
+              id="field-asset"
+              required
+              value={assetId}
+              onChange={(e) => setAssetId(e.target.value)}
+              className="w-full rounded-lg border border-white/10 bg-[#0B1220] px-3 py-3 text-sm text-[#F5F2EB] focus:border-[#C8A96B] focus:outline-none"
+            >
+              {assets.map((asset) => (
+                <option key={asset.id} value={asset.id}>
+                  {asset.code} — {asset.name} ({asset.status})
+                </option>
+              ))}
+            </select>
+          )}
+          <div className="mt-2 flex flex-wrap gap-2">
+            <input
+              type="text"
+              value={qrInput}
+              onChange={(e) => setQrInput(e.target.value)}
+              placeholder="Scan/paste QR payload or enter code (e.g. SNK-04)"
+              aria-label="Asset QR or code lookup"
+              className="min-w-[180px] flex-1 rounded-lg border border-white/10 bg-[#0B1220] px-3 py-1.5 text-xs text-[#F5F2EB] placeholder-[#94A3B8]/50"
+            />
+            <button
+              type="button"
+              onClick={handleQrApply}
+              className="inline-flex items-center gap-1 rounded-lg border border-white/10 bg-[#0B1220] px-3 py-1.5 text-xs text-[#C8A96B] hover:border-[#C8A96B]/40"
+            >
+              <QrCode className="h-3.5 w-3.5" />
+              Select
+            </button>
+            <button
+              type="button"
+              onClick={() => (scannerOpen ? stopCameraScanner() : void startCameraScanner())}
+              className="inline-flex items-center gap-1 rounded-lg border border-white/10 bg-[#0B1220] px-3 py-1.5 text-xs text-[#F5F2EB] hover:border-[#C8A96B]/40"
+            >
+              <Camera className="h-3.5 w-3.5 text-[#C8A96B]" />
+              {scannerOpen ? "Stop Camera" : "Scan QR"}
+            </button>
+          </div>
+          {scannerOpen && (
+            <div className="mt-2 rounded-lg border border-white/10 bg-[#0B1220] p-3">
+              <div className="mb-2 flex items-center justify-between text-xs">
+                <span className="font-medium text-[#C8A96B]">Live QR Camera Scanner</span>
+                <div className="flex gap-2">
+                  <button
+                    type="button"
+                    onClick={() => {
+                      const next = scannerFacing === "environment" ? "user" : "environment";
+                      setScannerFacing(next);
+                      void startCameraScanner(next);
+                    }}
+                    className="rounded border border-white/10 px-2 py-0.5 text-[10px] text-[#94A3B8]"
+                  >
+                    Switch Camera
+                  </button>
+                  <button
+                    type="button"
+                    onClick={stopCameraScanner}
+                    className="rounded border border-white/10 px-2 py-0.5 text-[10px] text-[#EF4444]"
+                  >
+                    Close
+                  </button>
+                </div>
+              </div>
+              <video
+                ref={videoRef}
+                muted
+                playsInline
+                className="max-h-56 w-full rounded bg-black object-cover"
+              />
+              {scannerError && (
+                <p className="mt-2 text-xs text-[#F59E0B]">{scannerError}</p>
+              )}
+            </div>
+          )}
+          {selectedAsset && (
+            <div className="mt-2.5 flex flex-wrap items-center justify-between gap-2 rounded-lg border border-white/5 bg-[#0B1220]/70 px-3 py-2 text-xs">
+              <span className="text-[#94A3B8]">
+                {selectedAsset.asset_type} • {selectedAsset.unit_name} (v
+                {selectedAsset.version ?? 1})
+              </span>
+              <StatusBadge value={selectedAsset.status} />
+            </div>
+          )}
+        </div>
+
+        <div>
+          <label
+            htmlFor="fault-title"
+            className="mb-1.5 block text-xs font-medium uppercase tracking-wider text-[#94A3B8]"
+          >
+            Fault Title
+          </label>
+          <input
+            id="fault-title"
+            type="text"
+            required
+            minLength={3}
+            maxLength={200}
+            value={title}
+            onChange={(e) => setTitle(e.target.value)}
+            placeholder="e.g., Coolant Temperature Spike"
+            className="w-full rounded-lg border border-white/10 bg-[#0B1220] px-3 py-3 text-sm text-[#F5F2EB] placeholder-[#94A3B8]/50 focus:border-[#C8A96B] focus:outline-none"
+          />
+        </div>
+
+        <div>
+          <label className="mb-2 block text-xs font-medium uppercase tracking-wider text-[#94A3B8]">
+            Severity Level
+          </label>
+          <div className="grid grid-cols-2 gap-2.5 sm:grid-cols-4">
+            {SEVERITIES.map((item) => {
+              const active = severity === item.value;
+              return (
+                <button
+                  key={item.value}
+                  type="button"
+                  onClick={() => setSeverity(item.value)}
+                  className={`rounded-lg border px-3 py-2.5 text-left transition ${
+                    active
+                      ? "border-[#C8A96B] bg-[#C8A96B]/15 text-[#F5F2EB]"
+                      : "border-white/10 bg-[#0B1220] text-[#94A3B8] hover:border-white/25"
+                  }`}
+                >
+                  <p className="text-xs font-semibold uppercase">{item.label}</p>
+                  <p className="mt-0.5 line-clamp-2 text-[10px] opacity-80">
+                    {item.hint}
+                  </p>
+                </button>
+              );
+            })}
+          </div>
+        </div>
+
+        <div>
+          <div className="mb-1.5 flex items-center justify-between gap-2">
+            <label
+              htmlFor="fault-description"
+              className="block text-xs font-medium uppercase tracking-wider text-[#94A3B8]"
+            >
+              Diagnostic Description
+            </label>
+            <div className="flex items-center gap-1.5">
+              <select
+                value={voiceLang}
+                onChange={(e) => setVoiceLang(e.target.value as "en-IN" | "hi-IN")}
+                aria-label="Voice language"
+                className="rounded border border-white/10 bg-[#0B1220] px-2 py-0.5 text-[10px] text-[#94A3B8]"
+              >
+                <option value="en-IN">English (IN)</option>
+                <option value="hi-IN">Hinglish / Hindi</option>
+              </select>
+              <button
+                type="button"
+                onClick={handleVoiceToggle}
+                className={`inline-flex items-center gap-1 rounded border px-2 py-0.5 text-[10px] font-medium ${
+                  listening
+                    ? "border-[#EF4444]/40 bg-[#EF4444]/15 text-[#EF4444]"
+                    : "border-white/10 bg-[#0B1220] text-[#C8A96B]"
+                }`}
+              >
+                {listening ? <MicOff className="h-3 w-3" /> : <Mic className="h-3 w-3" />}
+                {listening ? "Listening..." : "Voice"}
+              </button>
+            </div>
+          </div>
+          <textarea
+            id="fault-description"
+            required
+            minLength={3}
+            maxLength={2000}
+            rows={4}
+            value={description}
+            onChange={(e) => setDescription(e.target.value)}
+            placeholder="Describe observed symptoms, fault codes, or required replacement parts..."
+            className="w-full rounded-lg border border-white/10 bg-[#0B1220] px-3 py-2.5 text-sm text-[#F5F2EB] placeholder-[#94A3B8]/50 focus:border-[#C8A96B] focus:outline-none"
+          />
+          {voiceError && (
+            <p className="mt-1.5 text-xs text-[#F59E0B]">{voiceError}</p>
+          )}
+        </div>
+
+        {/* Optional Photo Attachment (Offline-Capable Queue) */}
+        <div className="rounded-lg border border-white/10 bg-[#0B1220]/60 p-3">
+          <div className="flex flex-wrap items-center justify-between gap-2">
+            <label className="inline-flex cursor-pointer items-center gap-1.5 text-xs font-medium text-[#C8A96B]">
+              <Camera className="h-3.5 w-3.5" />
+              <span>Attach Photo (Optional, JPEG/PNG/WebP, max 5MB)</span>
+              <input
+                type="file"
+                accept="image/jpeg,image/png,image/webp"
+                onChange={handlePhotoSelect}
+                className="sr-only"
+              />
+            </label>
+            {queuedPhotoCount > 0 && (
+              <span className="font-mono text-[10px] text-[#F59E0B]">
+                {queuedPhotoCount} photo(s) queued
+              </span>
+            )}
+          </div>
+          {pendingPhoto && (
+            <div className="mt-2 flex items-center gap-3 text-xs text-[#94A3B8]">
+              <img
+                src={pendingPhoto.dataUrl}
+                alt="Fault attachment preview"
+                className="h-12 w-12 rounded object-cover"
+              />
+              <span className="truncate">{pendingPhoto.filename}</span>
+              <button
+                type="button"
+                onClick={() => setPendingPhoto(null)}
+                className="text-[#EF4444] hover:underline"
+              >
+                Remove
+              </button>
+            </div>
+          )}
+        </div>
+
+        <button
+          type="submit"
+          disabled={submitting || loadingAssets || !assetId}
+          className="flex w-full items-center justify-center gap-2 rounded-lg bg-[#C8A96B] px-4 py-3 text-sm font-semibold text-[#0B1220] transition hover:bg-[#D6BA82] disabled:opacity-60"
+        >
+          <Send className="h-4 w-4" />
+          {submitting
+            ? "Saving Locally..."
+            : online
+            ? "Submit & Sync Fault Report"
+            : "Save Fault Report Offline"}
+        </button>
+      </form>
+
+      {/* Local Report History */}
+      <div className="rounded-2xl border border-white/10 bg-[#172235] p-5">
+        <div className="mb-4 flex items-center justify-between">
+          <h2 className="text-sm font-semibold uppercase tracking-wider text-[#C8A96B]">
+            Local Report History &amp; Outbox
+          </h2>
+          <span className="font-mono text-xs text-[#94A3B8]">
+            {localFaults.length} stored
+          </span>
+        </div>
+
+        {localFaults.length === 0 ? (
+          <p className="py-6 text-center text-sm text-[#94A3B8]">
+            No local reports recorded on this device yet.
+          </p>
+        ) : (
+          <div className="space-y-3">
+            {localFaults.map((lf) => {
+              const op = outboxByLocalId[lf.local_id];
+              const conflict = op?.conflict_info;
+              return (
+                <div
+                  key={lf.local_id}
+                  className="rounded-xl border border-white/10 bg-[#0B1220]/70 p-4"
+                >
+                  <div className="flex flex-wrap items-start justify-between gap-2">
+                    <div>
+                      <div className="flex items-center gap-2">
+                        <span className="font-mono text-xs font-semibold text-[#C8A96B]">
+                          {lf.asset_code || `Asset #${lf.asset_id}`}
+                        </span>
+                        <span className="text-sm font-medium text-[#F5F2EB]">
+                          {lf.title}
+                        </span>
+                      </div>
+                      <p className="mt-1 text-xs text-[#94A3B8]">
+                        {new Date(lf.created_at).toLocaleString()}
+                        {lf.server_id ? ` • Server #${lf.server_id}` : ""}
+                        {op ? ` • op: ${op.op_id.slice(0, 8)}` : ""}
+                      </p>
+                    </div>
+
+                    <div className="flex items-center gap-2">
+                      <StatusBadge value={lf.severity} />
+                      <span
+                        className={`rounded-full border px-2.5 py-0.5 font-mono text-[10px] font-semibold ${
+                          SYNC_BADGE_STYLES[lf.sync_status]
+                        }`}
+                      >
+                        {lf.sync_status}
+                      </span>
+                    </div>
+                  </div>
+
+                  {lf.last_sync_error && (
+                    <p className="mt-2 text-xs text-[#EF4444]">
+                      {lf.last_sync_error}
+                    </p>
+                  )}
+
+                  {conflict && (
+                    <div className="mt-3 rounded-lg border border-orange-500/30 bg-orange-500/10 p-3 text-xs text-orange-200">
+                      <p className="font-semibold">
+                        Version Conflict (Local v{conflict.local_version ?? "?"} vs
+                        Server v{conflict.server_version})
+                      </p>
+                      <p className="mt-1">{conflict.reason}</p>
+                      <p className="mt-1 text-orange-300/90">
+                        Suggested action: {conflict.suggested_action}
+                      </p>
+                    </div>
+                  )}
+
+                  {op && (lf.sync_status === "FAILED" || lf.sync_status === "CONFLICT") && (
+                    <div className="mt-3 flex flex-wrap gap-2">
+                      {lf.sync_status === "CONFLICT" && conflict ? (
+                        <>
+                          <button
+                            type="button"
+                            onClick={() => handleRetryOp(op, true)}
+                            className="rounded-lg border border-[#C8A96B]/40 bg-[#C8A96B]/15 px-3 py-1.5 text-xs font-medium text-[#C8A96B] hover:bg-[#C8A96B]/25"
+                          >
+                            Retry with Server v{conflict.server_version}
+                          </button>
+                          <button
+                            type="button"
+                            onClick={async () => {
+                              await acceptServerState(op);
+                              await Promise.all([loadLocalHistory(), refreshSyncStats()]);
+                            }}
+                            className="rounded-lg border border-white/10 bg-[#172235] px-3 py-1.5 text-xs font-medium text-[#94A3B8] hover:text-[#F5F2EB]"
+                          >
+                            Accept Server State
+                          </button>
+                        </>
+                      ) : (
+                        <button
+                          type="button"
+                          onClick={() => handleRetryOp(op, false)}
+                          className="rounded-lg border border-[#C8A96B]/40 bg-[#C8A96B]/15 px-3 py-1.5 text-xs font-medium text-[#C8A96B] hover:bg-[#C8A96B]/25"
+                        >
+                          Retry Now
+                        </button>
+                      )}
+                    </div>
+                  )}
+                </div>
+              );
+            })}
+          </div>
+        )}
+      </div>
+    </div>
+  );
+};

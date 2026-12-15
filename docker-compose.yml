@@ -1,0 +1,65 @@
+services:
+  backend:
+    build:
+      context: ./backend
+      dockerfile: Dockerfile
+    container_name: sainik-os-backend
+    ports:
+      - "8000:8000"
+    environment:
+      DATABASE_URL: sqlite:////data/sainik_os.db
+      SECRET_KEY: ${SECRET_KEY:-sainik-os-local-demo-key-change-me}
+      CORS_ORIGINS: http://localhost:4173,http://127.0.0.1:4173,http://localhost:5173
+    volumes:
+      - sainik_db_data:/data
+    healthcheck:
+      test: ["CMD", "python", "-c", "import urllib.request; urllib.request.urlopen('http://127.0.0.1:8000/health')"]
+      interval: 10s
+      timeout: 3s
+      retries: 5
+      start_period: 10s
+    restart: unless-stopped
+
+  frontend:
+    build:
+      context: ./frontend
+      dockerfile: Dockerfile
+      args:
+        VITE_API_BASE_URL: /api
+    container_name: sainik-os-frontend
+    ports:
+      - "4173:80"
+    depends_on:
+      backend:
+        condition: service_healthy
+    restart: unless-stopped
+
+  simulator:
+    build:
+      context: ./backend
+      dockerfile: Dockerfile
+    container_name: sainik-os-simulator
+    profiles: ["simulator"]
+    command: ["python", "simulator.py", "--url", "http://backend:8000", "--interval", "2.5"]
+    depends_on:
+      backend:
+        condition: service_healthy
+    restart: unless-stopped
+
+  postgres:
+    image: postgis/postgis:16-3.4-alpine
+    container_name: sainik-os-postgres
+    profiles: ["postgres"]
+    environment:
+      POSTGRES_DB: sainik_os
+      POSTGRES_USER: ${POSTGRES_USER:-sainik}
+      POSTGRES_PASSWORD: ${POSTGRES_PASSWORD:-sainik_local_dev}
+    ports:
+      - "5433:5432"
+    volumes:
+      - sainik_pg_data:/var/lib/postgresql/data
+    restart: unless-stopped
+
+volumes:
+  sainik_db_data:
+  sainik_pg_data:

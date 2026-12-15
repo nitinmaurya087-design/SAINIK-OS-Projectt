@@ -1,0 +1,536 @@
+from collections import defaultdict, deque
+from contextlib import asynccontextmanager
+from datetime import datetime, timezone
+import json
+import logging
+from pathlib import Path
+import time
+from typing import Optional
+
+from fastapi import Depends, FastAPI, HTTPException, Query, Request, status
+from fastapi.middleware.cors import CORSMiddleware
+from sqlalchemy import or_, text
+from sqlalchemy.orm import Session, joinedload
+
+from app.auth import (
+    create_access_token,
+    get_current_user,
+    require_commander,
+    verify_password,
+)
+from app.audit_service import append_audit_log, verify_audit_chain
+from app.config import settings
+from app.database import SessionLocal, ensure_schema_upgrades, get_db
+from app.models import Asset, Fault, InventoryItem, MaintenanceRecord, SyncChangeLog, User, VisibilityGrant
+from app.readiness import calculate_readiness
+from app.routers_enterprise import router as enterprise_router
+from app.routers_gis import router as gis_router
+from app.schemas import (
+    AssetCreate,
+    AssetOut,
+    AssetPositionUpdate,
+    AssetUpdate,
+    DashboardSummary,
+    FaultCreate,
+    FaultOut,
+    FaultUpdate,
+    LoginRequest,
+    StatusBreakdownItem,
+    SyncChangeItem,
+    SyncPullResponse,
+    SyncPushRequest,
+    SyncPushResponse,
+    TokenResponse,
+    UserOut,
+)
+from app.seed import seed_database
+from app.routers_inventory import router as inventory_router
+from app.sync_service import (
+    asset_to_dict,
+    fault_to_dict,
+    process_sync_operation,
+    record_sync_change,
+)
+
+
+@asynccontextmanager
+async def lifespan(app: FastAPI):
+    ensure_schema_upgrades()
+    db = SessionLocal()
+    try:
+        seed_database(db)
+    finally:
+        db.close()
+    yield
+
+
+app = FastAPI(title=settings.APP_NAME, version="1.0.0", lifespan=lifespan)
+
+origins = [o.strip() for o in settings.CORS_ORIGINS.split(",") if o.strip()]
+app.add_middleware(
+    CORSMiddleware,
+    allow_origins=origins,
+    allow_credentials=True,
+    allow_methods=["*"],
+    allow_headers=["*"],
+)
+app.include_router(enterprise_router)
+app.include_router(inventory_router)
+app.include_router(gis_router)
+
+_logger = logging.getLogger("sainik_os")
+if not _logger.handlers:
+    logging.basicConfig(level=logging.INFO, format="%(message)s")
+
+_login_attempts: dict[str, deque[float]] = defaultdict(deque)
+
+
+@app.middleware("http")
+async def security_and_logging_middleware(request: Request, call_next):
+    start = time.perf_counter()
+    response = await call_next(request)
+    duration_ms = round((time.perf_counter() - start) * 1000, 1)
+    response.headers["X-Content-Type-Options"] = "nosniff"
+    response.headers["X-Frame-Options"] = "DENY"
+    response.headers["Referrer-Policy"] = "strict-origin-when-cross-origin"
+    response.headers["Permissions-Policy"] = "camera=(self), microphone=(self), geolocation=()"
+    _logger.info(
+        json.dumps(
+            {
+                "event": "http_request",
+                "method": request.method,
+                "path": request.url.path,
+                "status": response.status_code,
+                "duration_ms": duration_ms,
+            }
+        )
+    )
+    return response
+
+
+def _fault_to_out(fault: Fault) -> FaultOut:
+    return FaultOut(
+        id=fault.id,
+        asset_id=fault.asset_id,
+        asset_code=fault.asset.code if fault.asset else f"ID-{fault.asset_id}",
+        asset_name=fault.asset.name if fault.asset else "Unknown Asset",
+        title=fault.title,
+        description=fault.description,
+        severity=fault.severity,
+        status=fault.status,
+        reported_by_id=fault.reported_by_id,
+        reported_by_name=fault.reported_by_name,
+        created_at=fault.created_at,
+        updated_at=fault.updated_at,
+    )
+
+
+@app.get("/health")
+def health_check(db: Session = Depends(get_db)):
+    db_ok = True
+    try:
+        db.execute(text("SELECT 1"))
+    except Exception:
+        db_ok = False
+    upload_path = Path(settings.UPLOAD_DIR)
+    upload_path.mkdir(parents=True, exist_ok=True)
+    return {
+        "status": "ok" if db_ok else "degraded",
+        "service": "sainik-os-api",
+        "database": "connected" if db_ok else "error",
+        "uploads_writable": os.access(upload_path, os.W_OK) if (os := __import__("os")) else True,
+    }
+
+
+@app.post("/auth/login", response_model=TokenResponse)
+def login(payload: LoginRequest, request: Request, db: Session = Depends(get_db)):
+    client_ip = request.client.host if request.client else "unknown"
+    now_ts = time.time()
+    bucket = _login_attempts[client_ip]
+    while bucket and now_ts - bucket[0] > 60:
+        bucket.popleft()
+    if len(bucket) >= settings.LOGIN_RATE_LIMIT_PER_MIN:
+        raise HTTPException(
+            status_code=status.HTTP_429_TOO_MANY_REQUESTS,
+            detail="Too many login attempts. Please wait a minute and retry.",
+        )
+    bucket.append(now_ts)
+    user = (
+        db.query(User)
+        .filter(
+            or_(User.username == payload.username, User.email == payload.username),
+            User.is_active.is_(True),
+        )
+        .first()
+    )
+    if not user or not verify_password(payload.password, user.hashed_password):
+        raise HTTPException(
+            status_code=status.HTTP_401_UNAUTHORIZED,
+            detail="Invalid username or password",
+        )
+    token = create_access_token({"sub": str(user.id), "role": user.role})
+    return TokenResponse(access_token=token, user=UserOut.model_validate(user))
+
+
+@app.get("/auth/me", response_model=UserOut)
+def read_me(current_user: User = Depends(get_current_user)):
+    return current_user
+
+
+@app.get("/assets", response_model=list[AssetOut])
+def list_assets(
+    search: Optional[str] = Query(default=None),
+    asset_type: Optional[str] = Query(default=None),
+    status_filter: Optional[str] = Query(default=None, alias="status"),
+    privacy_scope: Optional[str] = Query(default=None),
+    db: Session = Depends(get_db),
+    current_user: User = Depends(get_current_user),
+):
+    query = db.query(Asset)
+    # Unit-level location privacy enforcement when strict mode enabled or unit scope requested
+    if current_user.role != "commander" and (
+        settings.PRIVACY_STRICT_UNIT_SCOPE or privacy_scope == "unit"
+    ):
+        now = datetime.now(timezone.utc)
+        grants = (
+            db.query(VisibilityGrant)
+            .filter(VisibilityGrant.is_active.is_(True))
+            .all()
+        )
+        allowed_units = {current_user.unit_name}
+        for g in grants:
+            exp = g.expires_at if g.expires_at.tzinfo else g.expires_at.replace(tzinfo=timezone.utc)
+            if exp > now:
+                allowed_units.add(g.unit_name)
+        query = query.filter(Asset.unit_name.in_(allowed_units))
+    if search:
+        term = f"%{search.strip()}%"
+        query = query.filter(or_(Asset.code.ilike(term), Asset.name.ilike(term), Asset.unit_name.ilike(term)))
+    if asset_type and asset_type != "all":
+        query = query.filter(Asset.asset_type == asset_type)
+    if status_filter and status_filter != "all":
+        query = query.filter(Asset.status == status_filter)
+    return query.order_by(Asset.code.asc()).all()
+
+
+@app.get("/assets/{asset_id}", response_model=AssetOut)
+def get_asset(
+    asset_id: int,
+    db: Session = Depends(get_db),
+    current_user: User = Depends(get_current_user),
+):
+    asset = db.query(Asset).filter(Asset.id == asset_id).first()
+    if not asset:
+        raise HTTPException(status_code=status.HTTP_404_NOT_FOUND, detail="Asset not found")
+    return asset
+
+
+@app.post("/assets", response_model=AssetOut, status_code=status.HTTP_201_CREATED)
+def create_asset(
+    payload: AssetCreate,
+    db: Session = Depends(get_db),
+    current_user: User = Depends(require_commander),
+):
+    existing = db.query(Asset).filter(Asset.code == payload.code).first()
+    if existing:
+        raise HTTPException(
+            status_code=status.HTTP_409_CONFLICT,
+            detail=f"Asset code '{payload.code}' already exists",
+        )
+    now = datetime.now(timezone.utc)
+    asset = Asset(**payload.model_dump(), last_updated=now, created_at=now)
+    db.add(asset)
+    db.commit()
+    db.refresh(asset)
+    return asset
+
+
+@app.put("/assets/{asset_id}", response_model=AssetOut)
+@app.patch("/assets/{asset_id}", response_model=AssetOut)
+def update_asset(
+    asset_id: int,
+    payload: AssetUpdate,
+    db: Session = Depends(get_db),
+    current_user: User = Depends(require_commander),
+):
+    asset = db.query(Asset).filter(Asset.id == asset_id).first()
+    if not asset:
+        raise HTTPException(status_code=status.HTTP_404_NOT_FOUND, detail="Asset not found")
+    updates = payload.model_dump(exclude_unset=True)
+    if "code" in updates and updates["code"] != asset.code:
+        dup = db.query(Asset).filter(Asset.code == updates["code"]).first()
+        if dup:
+            raise HTTPException(status_code=status.HTTP_409_CONFLICT, detail="Asset code already exists")
+    for k, v in updates.items():
+        setattr(asset, k, v)
+    asset.version += 1
+    now = datetime.now(timezone.utc)
+    asset.last_updated = now
+    db.flush()
+    record_sync_change(db, "asset", asset.id, "UPDATE_ASSET", asset.version, asset_to_dict(asset), now)
+    db.commit()
+    db.refresh(asset)
+    return asset
+
+
+@app.post("/assets/{asset_id}/position", response_model=AssetOut)
+def update_asset_position(
+    asset_id: int,
+    payload: AssetPositionUpdate,
+    db: Session = Depends(get_db),
+    current_user: User = Depends(get_current_user),
+):
+    asset = db.query(Asset).filter(Asset.id == asset_id).first()
+    if not asset:
+        raise HTTPException(status_code=status.HTTP_404_NOT_FOUND, detail="Asset not found")
+    asset.latitude = payload.latitude
+    asset.longitude = payload.longitude
+    if payload.heading is not None:
+        asset.heading = payload.heading
+    if payload.speed_kmh is not None:
+        asset.speed_kmh = payload.speed_kmh
+    asset.last_updated = datetime.now(timezone.utc)
+    db.commit()
+    db.refresh(asset)
+    return asset
+
+
+@app.delete("/assets/{asset_id}", status_code=status.HTTP_204_NO_CONTENT)
+def delete_asset(
+    asset_id: int,
+    db: Session = Depends(get_db),
+    current_user: User = Depends(require_commander),
+):
+    asset = db.query(Asset).filter(Asset.id == asset_id).first()
+    if not asset:
+        raise HTTPException(status_code=status.HTTP_404_NOT_FOUND, detail="Asset not found")
+    db.delete(asset)
+    db.commit()
+
+
+@app.get("/faults", response_model=list[FaultOut])
+def list_faults(
+    search: Optional[str] = Query(default=None),
+    severity: Optional[str] = Query(default=None),
+    status_filter: Optional[str] = Query(default=None, alias="status"),
+    asset_id: Optional[int] = Query(default=None),
+    db: Session = Depends(get_db),
+    current_user: User = Depends(get_current_user),
+):
+    query = db.query(Fault).options(joinedload(Fault.asset))
+    if asset_id is not None:
+        query = query.filter(Fault.asset_id == asset_id)
+    if severity and severity != "all":
+        query = query.filter(Fault.severity == severity)
+    if status_filter and status_filter != "all":
+        query = query.filter(Fault.status == status_filter)
+    if search:
+        term = f"%{search.strip()}%"
+        query = query.join(Asset).filter(
+            or_(
+                Fault.title.ilike(term),
+                Fault.description.ilike(term),
+                Fault.reported_by_name.ilike(term),
+                Asset.code.ilike(term),
+                Asset.name.ilike(term),
+            )
+        )
+    faults = query.order_by(Fault.created_at.desc()).all()
+    return [_fault_to_out(f) for f in faults]
+
+
+@app.get("/faults/{fault_id}", response_model=FaultOut)
+def get_fault(
+    fault_id: int,
+    db: Session = Depends(get_db),
+    current_user: User = Depends(get_current_user),
+):
+    fault = db.query(Fault).options(joinedload(Fault.asset)).filter(Fault.id == fault_id).first()
+    if not fault:
+        raise HTTPException(status_code=status.HTTP_404_NOT_FOUND, detail="Fault not found")
+    return _fault_to_out(fault)
+
+
+@app.post("/faults", response_model=FaultOut, status_code=status.HTTP_201_CREATED)
+def create_fault(
+    payload: FaultCreate,
+    db: Session = Depends(get_db),
+    current_user: User = Depends(get_current_user),
+):
+    asset = db.query(Asset).filter(Asset.id == payload.asset_id).first()
+    if not asset:
+        raise HTTPException(status_code=status.HTTP_404_NOT_FOUND, detail="Asset not found")
+
+    now = datetime.now(timezone.utc)
+    fault = Fault(
+        asset_id=payload.asset_id,
+        title=payload.title.strip(),
+        description=payload.description.strip(),
+        severity=payload.severity,
+        status="open",
+        reported_by_id=current_user.id,
+        reported_by_name=current_user.full_name,
+        created_at=now,
+        updated_at=now,
+    )
+    db.add(fault)
+    db.flush()
+    append_audit_log(
+        db,
+        action="FAULT_CREATED",
+        entity_type="fault",
+        entity_id=fault.id,
+        actor_id=current_user.id,
+        actor_name=current_user.full_name,
+        details={"asset_id": asset.id, "title": fault.title, "severity": fault.severity},
+    )
+    if asset.status == "operational":
+        asset.status = "faulty"
+        asset.speed_kmh = 0.0
+        asset.version += 1
+        asset.last_updated = now
+        record_sync_change(db, "asset", asset.id, "UPDATE_ASSET", asset.version, asset_to_dict(asset), now)
+    db.commit()
+    db.refresh(fault)
+    fault = db.query(Fault).options(joinedload(Fault.asset)).filter(Fault.id == fault.id).first()
+    record_sync_change(db, "fault", fault.id, "CREATE_FAULT", 1, fault_to_dict(fault), now)
+    db.commit()
+    return _fault_to_out(fault)
+
+
+@app.patch("/faults/{fault_id}", response_model=FaultOut)
+def update_fault(
+    fault_id: int,
+    payload: FaultUpdate,
+    db: Session = Depends(get_db),
+    current_user: User = Depends(require_commander),
+):
+    fault = db.query(Fault).options(joinedload(Fault.asset)).filter(Fault.id == fault_id).first()
+    if not fault:
+        raise HTTPException(status_code=status.HTTP_404_NOT_FOUND, detail="Fault not found")
+
+    updates = payload.model_dump(exclude_unset=True)
+    for k, v in updates.items():
+        setattr(fault, k, v)
+    now = datetime.now(timezone.utc)
+    fault.updated_at = now
+    db.commit()
+
+    if payload.status == "resolved" and fault.asset and fault.asset.status == "faulty":
+        remaining_open = (
+            db.query(Fault)
+            .filter(
+                Fault.asset_id == fault.asset_id,
+                Fault.id != fault.id,
+                Fault.status != "resolved",
+            )
+            .count()
+        )
+        if remaining_open == 0:
+            fault.asset.status = "operational"
+            fault.asset.version += 1
+            fault.asset.last_updated = now
+            record_sync_change(
+                db,
+                "asset",
+                fault.asset.id,
+                "UPDATE_ASSET",
+                fault.asset.version,
+                asset_to_dict(fault.asset),
+                now,
+            )
+            db.commit()
+
+    db.refresh(fault)
+    record_sync_change(db, "fault", fault.id, "UPDATE_FAULT", 1, fault_to_dict(fault), now)
+    db.commit()
+    return _fault_to_out(fault)
+
+
+@app.get("/dashboard/summary", response_model=DashboardSummary)
+def get_dashboard_summary(
+    db: Session = Depends(get_db),
+    current_user: User = Depends(get_current_user),
+):
+    r = calculate_readiness(db)
+    audit_status = verify_audit_chain(db)
+
+    recent_faults = (
+        db.query(Fault)
+        .options(joinedload(Fault.asset))
+        .order_by(Fault.created_at.desc())
+        .limit(6)
+        .all()
+    )
+    recent_positions = (
+        db.query(Asset)
+        .order_by(Asset.last_updated.desc())
+        .limit(6)
+        .all()
+    )
+
+    return DashboardSummary(
+        total_assets=r["total_assets"],
+        operational_assets=r["operational_assets"],
+        faulty_assets=r["faulty_assets"],
+        maintenance_assets=r["maintenance_assets"],
+        open_faults=r["open_faults"],
+        open_critical_faults=r["open_critical_faults"],
+        low_stock_parts=r["low_stock_parts"],
+        out_of_stock_parts=r["out_of_stock_parts"],
+        maintenance_backlog=r["maintenance_backlog"],
+        readiness_percentage=r["readiness_percentage"],
+        readiness_score=r["readiness_score"],
+        readiness_status=r["readiness_status"],
+        readiness_formula=r["readiness_formula"],
+        audit_chain_valid=audit_status["valid"],
+        status_breakdown=[
+            StatusBreakdownItem(status="operational", count=r["operational_assets"]),
+            StatusBreakdownItem(status="faulty", count=r["faulty_assets"]),
+            StatusBreakdownItem(status="maintenance", count=r["maintenance_assets"]),
+        ],
+        recent_faults=[_fault_to_out(f) for f in recent_faults],
+        recent_positions=[AssetOut.model_validate(a) for a in recent_positions],
+    )
+
+
+@app.post("/sync/push", response_model=SyncPushResponse)
+def sync_push(
+    payload: SyncPushRequest,
+    db: Session = Depends(get_db),
+    current_user: User = Depends(get_current_user),
+):
+    results = [process_sync_operation(db, op, current_user) for op in payload.operations]
+    return SyncPushResponse(results=results)
+
+
+@app.get("/sync/pull", response_model=SyncPullResponse)
+def sync_pull(
+    since: int = Query(default=0, ge=0),
+    limit: int = Query(default=50, ge=1, le=200),
+    db: Session = Depends(get_db),
+    current_user: User = Depends(get_current_user),
+):
+    rows = (
+        db.query(SyncChangeLog)
+        .filter(SyncChangeLog.seq > since)
+        .order_by(SyncChangeLog.seq.asc())
+        .limit(limit + 1)
+        .all()
+    )
+    has_more = len(rows) > limit
+    batch = rows[:limit]
+    changes = [
+        SyncChangeItem(
+            seq=row.seq,
+            entity_type=row.entity_type,
+            entity_id=row.entity_id,
+            operation_type=row.operation_type,
+            version=row.version,
+            timestamp=row.created_at,
+            data=json.loads(row.payload_json),
+        )
+        for row in batch
+    ]
+    next_cursor = batch[-1].seq if batch else since
+    return SyncPullResponse(changes=changes, next_cursor=next_cursor, has_more=has_more)
