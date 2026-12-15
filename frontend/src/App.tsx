@@ -15,6 +15,7 @@ import { FieldReportPage } from "./pages/FieldReportPage";
 import { InventoryPage } from "./pages/InventoryPage";
 import { MaintenancePage } from "./pages/MaintenancePage";
 import { ReportsPage } from "./pages/ReportsPage";
+import { ReadinessPlannerPage } from "./pages/ReadinessPlannerPage";
 
 const HomeRedirect: React.FC = () => {
   const { user } = useAuth();
@@ -40,6 +41,7 @@ export const App: React.FC = () => {
                   <Route path="/faults" element={<FaultsPage />} />
                   <Route path="/inventory" element={<InventoryPage />} />
                   <Route path="/maintenance" element={<MaintenancePage />} />
+                  <Route path="/planner" element={<ReadinessPlannerPage />} />
                   <Route path="/reports" element={<ReportsPage />} />
                   <Route path="/field" element={<FieldReportPage />} />
                 </Route>

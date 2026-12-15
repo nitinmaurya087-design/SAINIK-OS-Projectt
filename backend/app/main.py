@@ -26,6 +26,8 @@ from app.readiness import calculate_readiness
 from app.routers_enterprise import router as enterprise_router
 from app.routers_gis import router as gis_router
 from app.routers_reports import router as reports_router
+from app.intelligence.router import router as intelligence_router
+from app.intelligence.predictive import load_risk_model
 from app.schemas import (
     AssetCreate,
     AssetOut,
@@ -57,6 +59,7 @@ from app.sync_service import (
 @asynccontextmanager
 async def lifespan(app: FastAPI):
     ensure_schema_upgrades()
+    load_risk_model()
     db = SessionLocal()
     try:
         seed_database(db)
@@ -75,6 +78,7 @@ app.add_middleware(
     allow_methods=["*"],
     allow_headers=["*"],
 )
+app.include_router(intelligence_router)
 app.include_router(enterprise_router)
 app.include_router(inventory_router)
 app.include_router(gis_router)

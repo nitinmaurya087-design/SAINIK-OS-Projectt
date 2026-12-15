@@ -12,7 +12,13 @@ import {
   X,
 } from "lucide-react";
 import QRCode from "qrcode";
-import { assetsApi, enterpriseApi, extractErrorMessage } from "../api/client";
+import {
+  assetsApi,
+  enterpriseApi,
+  extractErrorMessage,
+  intelligenceApi,
+  type AssetRiskResult,
+} from "../api/client";
 import { StatusBadge } from "../components/StatusBadge";
 import { useAuth } from "../context/AuthContext";
 import { useNotifications } from "../context/NotificationContext";
@@ -53,6 +59,26 @@ export const AssetsPage: React.FC = () => {
   const [statusFilter, setStatusFilter] = useState("all");
 
   const [selectedAsset, setSelectedAsset] = useState<Asset | null>(null);
+  const [selectedRisk, setSelectedRisk] = useState<AssetRiskResult | null>(null);
+
+  useEffect(() => {
+    if (!selectedAsset?.id) {
+      setSelectedRisk(null);
+      return;
+    }
+    let cancelled = false;
+    intelligenceApi
+      .getAssetRisk(selectedAsset.id)
+      .then((data) => {
+        if (!cancelled) setSelectedRisk(data);
+      })
+      .catch(() => {
+        if (!cancelled) setSelectedRisk(null);
+      });
+    return () => {
+      cancelled = true;
+    };
+  }, [selectedAsset?.id]);
   const [formOpen, setFormOpen] = useState(false);
   const [editingAsset, setEditingAsset] = useState<Asset | null>(null);
   const [form, setForm] = useState<AssetFormPayload>(EMPTY_FORM);
@@ -441,6 +467,37 @@ export const AssetsPage: React.FC = () => {
                   </p>
                 </div>
               </div>
+
+              {selectedRisk && (
+                <div className="rounded-lg border border-[#344238] bg-[#101713]/70 p-3 text-xs">
+                  <div className="flex items-center justify-between">
+                    <span className="font-semibold uppercase tracking-wider text-[#79845A]">
+                      Predictive Risk (Demo)
+                    </span>
+                    <span
+                      className={`rounded px-1.5 py-0.5 text-[10px] font-semibold ${
+                        selectedRisk.risk_level === "HIGH"
+                          ? "bg-[#C65B50]/20 text-[#C65B50]"
+                          : selectedRisk.risk_level === "MEDIUM"
+                          ? "bg-[#D5A441]/20 text-[#D5A441]"
+                          : "bg-[#526B45]/25 text-[#E7EBDD]"
+                      }`}
+                    >
+                      {selectedRisk.risk_level} · {Math.round(selectedRisk.risk_probability * 100)}%
+                    </span>
+                  </div>
+                  <p className="mt-1 text-[11px] text-[#A7B09F]">
+                    Est. days to failure: {selectedRisk.estimated_days_to_failure}d
+                  </p>
+                  <ul className="mt-1.5 space-y-0.5 text-[11px] text-[#E7EBDD]">
+                    {selectedRisk.top_reasons.slice(0, 3).map((r) => (
+                      <li key={r.feature}>
+                        • {r.label}: <span className="font-mono text-[#A7B09F]">{r.value}</span>
+                      </li>
+                    ))}
+                  </ul>
+                </div>
+              )}
 
               <div className="border-t border-[#344238] pt-3 text-xs text-[#A7B09F]">
                 <p>

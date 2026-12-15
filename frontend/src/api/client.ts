@@ -418,3 +418,105 @@ export const reportsApi = {
     URL.revokeObjectURL(url);
   },
 };
+
+export interface RiskReason {
+  feature: string;
+  label: string;
+  value: number;
+  impact: number;
+}
+
+export interface AssetRiskResult {
+  asset_id: number;
+  asset_code: string;
+  asset_name: string;
+  asset_type: string;
+  status: string;
+  risk_probability: number;
+  risk_level: "LOW" | "MEDIUM" | "HIGH";
+  estimated_days_to_failure: number;
+  top_reasons: RiskReason[];
+  is_synthetic_demo: boolean;
+  demo_notice: string;
+}
+
+export interface ResourcePlanResult {
+  id: number;
+  title: string;
+  duration_days: number;
+  requirements: Record<string, number>;
+  readiness_score: number;
+  verdict: "GO" | "CAUTION" | "NO-GO";
+  total_requested: number;
+  total_fulfilled: number;
+  selected_assets: Array<{
+    asset_id: number;
+    code: string;
+    name: string;
+    asset_type: string;
+    unit_name: string;
+    risk_probability: number;
+    risk_level: "LOW" | "MEDIUM" | "HIGH";
+  }>;
+  risky_assets: Array<{ asset_id: number; code: string; risk_level: string }>;
+  parts_summary: { out_of_stock_count: number; low_stock_count: number };
+  recommended_actions: string[];
+  is_advisory_only: boolean;
+  is_synthetic_demo: boolean;
+  created_at?: string | null;
+}
+
+export interface InventoryForecastItem {
+  inventory_item_id: number;
+  item_code: string;
+  name: string;
+  category: string;
+  compatible_asset_types: string;
+  quantity_available: number;
+  minimum_stock_level: number;
+  expected_30d_demand: number;
+  shortfall: number;
+  recommended_reorder_qty: number;
+  alert_level: "CRITICAL" | "LOW" | "OK";
+}
+
+export interface InventoryForecastResponse {
+  horizon_days: number;
+  total_items: number;
+  shortfall_items_count: number;
+  alert_count: number;
+  alerts: InventoryForecastItem[];
+  items: InventoryForecastItem[];
+  is_synthetic_demo: boolean;
+}
+
+export const intelligenceApi = {
+  async getAssetRisk(assetId: number) {
+    const { data } = await apiClient.get<AssetRiskResult>(`/assets/${assetId}/risk`);
+    return data;
+  },
+  async getTopRiskyAssets(limit = 5) {
+    const { data } = await apiClient.get<AssetRiskResult[]>("/assets/risk/top", {
+      params: { limit },
+    });
+    return data;
+  },
+  async createReadinessPlan(payload: {
+    title: string;
+    requirements: Record<string, number>;
+    duration_days: number;
+  }) {
+    const { data } = await apiClient.post<ResourcePlanResult>("/readiness/plan", payload);
+    return data;
+  },
+  async listReadinessPlans(limit = 10) {
+    const { data } = await apiClient.get<ResourcePlanResult[]>("/readiness/plans", {
+      params: { limit },
+    });
+    return data;
+  },
+  async getInventoryForecast() {
+    const { data } = await apiClient.get<InventoryForecastResponse>("/inventory/forecast");
+    return data;
+  },
+};

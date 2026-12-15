@@ -3,6 +3,7 @@ import { NavLink, Outlet, useNavigate } from "react-router-dom";
 import {
   AlertOctagon,
   Bell,
+  ClipboardCheck,
   FileBarChart2,
   LayoutDashboard,
   LogOut,
@@ -30,7 +31,10 @@ export const Layout: React.FC = () => {
 
   const navItems = [
     ...(isCommander
-      ? [{ to: "/", label: "Commander Dashboard", icon: LayoutDashboard }]
+      ? [
+          { to: "/", label: "Commander Dashboard", icon: LayoutDashboard },
+          { to: "/planner", label: "Readiness Planner", icon: ClipboardCheck },
+        ]
       : []),
     { to: "/map", label: "ForceView Live Map", icon: MapIcon },
     { to: "/assets", label: "Asset Management", icon: Truck },
