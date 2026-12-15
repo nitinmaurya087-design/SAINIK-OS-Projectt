@@ -4,18 +4,20 @@ SAINIK OS is an offline-first tactical command, fleet telemetry, and field fault
 
 ## Architecture
 
-- **Backend (`backend/`)**: FastAPI + SQLAlchemy + SQLite (`sainik_os.db`), JWT authentication, Pydantic v2 schemas, idempotent demo seeding, `ProcessedOperation` deduplication, and `SyncChangeLog` sequence tracking.
+- **Backend (`backend/`)**: FastAPI + SQLAlchemy + Alembic, SQLite (`sainik_os.db`, local default) & Neon PostgreSQL (`postgresql+psycopg://`, production), JWT authentication, Pydantic v2 schemas, idempotent demo seeding, `ProcessedOperation` deduplication, `SyncChangeLog` sequence tracking, and pure-Python CSV/PDF reporting.
 - **Telemetry Simulator (`backend/simulator.py`)**: Python GPS simulator that authenticates against `/auth/login` and streams position/heading/speed updates for operational mobile assets every 2.5 seconds.
-- **Frontend (`frontend/`)**: React 18 + TypeScript + Vite + Tailwind CSS + React Router + MapLibre GL JS + Recharts + Dexie.js (IndexedDB) + Vite PWA (`vite-plugin-pwa`).
+- **Frontend (`frontend/`)**: React 18 + TypeScript + Vite + Tailwind CSS (Military C2 `#101713` / `#19231D` / `#526B45` tactical theme) + React Router + MapLibre GL JS + TerraDraw + CesiumJS 3D Globe + Three.js 3D Tactical Mesh + Recharts + Dexie.js (IndexedDB) + Vite PWA (`vite-plugin-pwa`).
 
 ## Production Deployment
 
 - **Live Frontend (Vercel)**: https://sainik-os-frontend.vercel.app
+- **Live Backend (Render)**: https://sainik-os-api.onrender.com (`/health` -> `200 OK`)
+- **Database (Neon PostgreSQL)**: Managed PostgreSQL 16 (`DATABASE_URL` configured on Render; Alembic migration `1e5afc21636b` applied)
 - **GitHub Repository**: https://github.com/nitinmaurya087-design/SAINIK-OS-Projectt
-- **Backend + Managed PostgreSQL Blueprint (`render.yaml`)**:
-  - Deploy `render.yaml` on Render (creates `sainik-os-api` FastAPI service + free `sainik-os-postgres` database, running `alembic upgrade head`).
-  - Set `CORS_ORIGINS=https://sainik-os-frontend.vercel.app` on the Render backend service.
-  - Set `VITE_API_BASE_URL=https://<your-render-service>.onrender.com` in Vercel Project Settings -> Environment Variables and redeploy.
+- **Render Blueprint (`render.yaml`)**:
+  - Deploys `sainik-os-api` FastAPI service on the free tier (`alembic upgrade head && uvicorn app.main:app --host 0.0.0.0 --port $PORT`).
+  - Set `DATABASE_URL` (Neon/PostgreSQL connection string) and `CORS_ORIGINS=https://sainik-os-frontend.vercel.app` on Render.
+  - Set `VITE_API_BASE_URL=https://sainik-os-api.onrender.com` in Vercel Project Settings -> Environment Variables and redeploy.
 
 ## Documentation Index
 
@@ -35,11 +37,12 @@ SAINIK OS is an offline-first tactical command, fleet telemetry, and field fault
 ## Features
 
 - **Commander Dashboard (`/`)**: Server-confirmed KPIs, demo readiness percentage (`(operational_assets / total_assets) * 100`), open critical faults, low/out-of-stock parts, maintenance backlog, and offline sync telemetry.
-- **ForceView Live Map (`/map`)**: MapLibre GL JS with OpenStreetMap tiles, 20 tracked fictional assets, status filters, and live GPS polling.
+- **ForceView Live Map (`/map`)**: MapLibre GL JS (Street OSM, Satellite, Hybrid, Terrain), TerraDraw polygon/rectangle AOI drawing & analysis, CesiumJS 3D Globe, Three.js 3D Tactical Mesh, layer controls, coordinate/asset search, and live GPS polling.
 - **Asset Management (`/assets`)**: Search, filtering, detail panel, and commander-only CRUD.
 - **Inventory & Spare Parts (`/inventory`)**: Catalogue search, category & stock-level filters, low/out-of-stock warnings, commander stock adjustments, spare-part reserve/issue/return, and stock movement audit log.
 - **Maintenance Operations (`/maintenance`)**: Commander-authorized maintenance work orders linked to faults/assets, automatically restoring asset readiness on completion.
-- **Field Reporting (`/field`)**: Offline-first fault reporting with atomic IndexedDB outbox, exponential backoff, conflict resolution, and PWA support.
+- **Reports, Exports & Audit (`/reports`)**: Live PostgreSQL-computed fleet readiness summary, date-range filters, CSV exports (Assets, Faults, Inventory, Maintenance, Commander-only Audit), PDF Readiness Report (`/reports/export/readiness.pdf`), and SHA-256 tamper-evident audit log viewer.
+- **Field Reporting (`/field`)**: Offline-first fault reporting with atomic IndexedDB outbox, exponential backoff, conflict resolution, photo queue, QR fallback, voice transcription fallback, and PWA support.
 
 ## Security & Educational Disclaimer
 
