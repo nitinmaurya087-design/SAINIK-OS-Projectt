@@ -512,7 +512,13 @@ def sync_push(
     db: Session = Depends(get_db),
     current_user: User = Depends(get_current_user),
 ):
-    results = [process_sync_operation(db, op, current_user) for op in payload.operations]
+    batch_initial_versions: dict[int, int] = {}
+    results = [
+        process_sync_operation(
+            db, op, current_user, batch_initial_versions=batch_initial_versions
+        )
+        for op in payload.operations
+    ]
     return SyncPushResponse(results=results)
 
 

@@ -82,7 +82,10 @@ def _duplicate_from_record(record: ProcessedOperation, local_id: str) -> SyncOpe
 
 
 def process_sync_operation(
-    db: Session, op: SyncOperationIn, current_user: User
+    db: Session,
+    op: SyncOperationIn,
+    current_user: User,
+    batch_initial_versions: dict[int, int] | None = None,
 ) -> SyncOperationResult:
     existing = (
         db.query(ProcessedOperation)
@@ -96,7 +99,9 @@ def process_sync_operation(
 
     try:
         if op.operation_type == "CREATE_FAULT":
-            return _handle_create_fault(db, op, current_user, now)
+            return _handle_create_fault(
+                db, op, current_user, now, batch_initial_versions=batch_initial_versions
+            )
         if op.operation_type == "UPDATE_ASSET_STATUS":
             return _handle_update_asset_status(db, op, current_user, now)
         if op.operation_type == "UPDATE_FAULT_STATUS":
@@ -133,7 +138,11 @@ def process_sync_operation(
 
 
 def _handle_create_fault(
-    db: Session, op: SyncOperationIn, current_user: User, now: datetime
+    db: Session,
+    op: SyncOperationIn,
+    current_user: User,
+    now: datetime,
+    batch_initial_versions: dict[int, int] | None = None,
 ) -> SyncOperationResult:
     asset_id = op.asset_id or op.payload.get("asset_id")
     if not isinstance(asset_id, int):
@@ -179,7 +188,12 @@ def _handle_create_fault(
             error="Target asset not found",
         )
 
-    if op.base_version is not None and op.base_version != asset.version:
+    initial_version = (
+        batch_initial_versions.setdefault(asset.id, asset.version)
+        if batch_initial_versions is not None
+        else asset.version
+    )
+    if op.base_version is not None and op.base_version != initial_version:
         return SyncOperationResult(
             op_id=op.op_id,
             local_id=op.local_id,
@@ -277,7 +291,12 @@ def _handle_update_asset_status(
             error="Asset not found",
         )
 
-    if op.base_version is not None and op.base_version != asset.version:
+    initial_version = (
+        batch_initial_versions.setdefault(asset.id, asset.version)
+        if batch_initial_versions is not None
+        else asset.version
+    )
+    if op.base_version is not None and op.base_version != initial_version:
         return SyncOperationResult(
             op_id=op.op_id,
             local_id=op.local_id,

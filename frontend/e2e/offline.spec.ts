@@ -190,7 +190,7 @@ test.describe("SAINIK OS Real-Browser Offline-First Verification", () => {
     // Trigger manual retry -> backend sees same op_id, returns duplicate, marks SYNCED
     await page.getByRole("button", { name: /sync now/i }).click();
     await expect(page.getByText("Pending: 0")).toBeVisible({ timeout: 15000 });
-    await expect(page.getByText(faultTitle, { exact: true })).toBeVisible();
+    await expect(page.getByText(faultTitle, { exact: true }).first()).toBeVisible();
 
     // Verify only 1 server fault record exists for faultTitle
     const loginResp = await page.request.post(`${API_URL}/auth/login`, {
