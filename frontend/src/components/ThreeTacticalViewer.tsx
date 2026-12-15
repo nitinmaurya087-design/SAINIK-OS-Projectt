@@ -7,6 +7,8 @@ interface ThreeTacticalViewerProps {
   assets: Asset[];
   aois: GeoAOI[];
   selectedAssetId?: number | null;
+  riskByAssetId?: Record<number, "LOW" | "MEDIUM" | "HIGH">;
+  colorByRisk?: boolean;
   onSelectAsset: (assetId: number) => void;
 }
 
@@ -14,6 +16,12 @@ const STATUS_HEX: Record<string, number> = {
   operational: 0x526b45,
   faulty: 0xc65b50,
   maintenance: 0xd5a441,
+};
+
+const RISK_HEX: Record<string, number> = {
+  LOW: 0x526b45,
+  MEDIUM: 0xd5a441,
+  HIGH: 0xc65b50,
 };
 
 const toXZ = (lon: number, lat: number) => ({
@@ -25,6 +33,8 @@ export const ThreeTacticalViewer: React.FC<ThreeTacticalViewerProps> = ({
   assets,
   aois,
   selectedAssetId,
+  riskByAssetId,
+  colorByRisk = false,
   onSelectAsset,
 }) => {
   const containerRef = useRef<HTMLDivElement | null>(null);
@@ -237,8 +247,13 @@ export const ThreeTacticalViewer: React.FC<ThreeTacticalViewerProps> = ({
         isSelected ? 1.5 : 1.1,
         14
       );
+      const riskLvl = riskByAssetId?.[asset.id];
+      const baseColor =
+        colorByRisk && riskLvl
+          ? RISK_HEX[riskLvl] || 0x79845a
+          : STATUS_HEX[asset.status] || 0x79845a;
       const mat = new THREE.MeshStandardMaterial({
-        color: STATUS_HEX[asset.status] || 0x79845a,
+        color: baseColor,
         emissive: isSelected ? 0xd5a441 : 0x000000,
         emissiveIntensity: isSelected ? 0.45 : 0,
       });
@@ -247,7 +262,7 @@ export const ThreeTacticalViewer: React.FC<ThreeTacticalViewerProps> = ({
       mesh.userData = { assetId: asset.id };
       group.add(mesh);
     }
-  }, [assets, aois, selectedAssetId]);
+  }, [assets, aois, selectedAssetId, riskByAssetId, colorByRisk]);
 
   if (error) {
     return (

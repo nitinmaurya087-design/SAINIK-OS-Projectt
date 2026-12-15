@@ -14,7 +14,7 @@ import {
   WifiOff,
   Wrench,
 } from "lucide-react";
-import { assetsApi, enterpriseApi, extractErrorMessage } from "../api/client";
+import { assetsApi, enterpriseApi, extractErrorMessage, intelligenceApi } from "../api/client";
 import { db } from "../db/database";
 import { compressImageFile, dataUrlToBlob } from "../utils/imageCompress";
 import { StatusBadge } from "../components/StatusBadge";
@@ -106,6 +106,15 @@ export const FieldReportPage: React.FC = () => {
     filename: string;
   } | null>(null);
   const [queuedPhotoCount, setQueuedPhotoCount] = useState(0);
+  const [simNetworkDown, setSimNetworkDown] = useState(false);
+  const [meshStatus, setMeshStatus] = useState<string>("Idle (BroadcastChannel ready)");
+  const [photoSuggestion, setPhotoSuggestion] = useState<{
+    suggested_title: string;
+    suggested_severity: FaultSeverity;
+    suggested_description: string;
+  } | null>(null);
+  const [suggestingPhoto, setSuggestingPhoto] = useState(false);
+  const effectiveOnline = online && !simNetworkDown;
 
   const flushPhotoQueue = useCallback(async () => {
     if (!online) return;
@@ -390,6 +399,65 @@ export const FieldReportPage: React.FC = () => {
       window.removeEventListener("sainik:sync-updated", handleSyncUpdated);
   }, [loadLocalHistory]);
 
+  // Multi-tab Offline Mesh Simulation via BroadcastChannel (NOT real LoRa/WebRTC)
+  useEffect(() => {
+    if (typeof BroadcastChannel === "undefined") return;
+    const ch = new BroadcastChannel("sainik_os_mesh_sim_v1");
+    ch.onmessage = async (ev) => {
+      const msg = ev.data as {
+        type?: string;
+        faults?: LocalFault[];
+        operations?: OutboxOperation[];
+      };
+      if (msg?.type !== "MESH_RELAY" || !Array.isArray(msg.operations)) return;
+      let imported = 0;
+      await db.transaction("rw", db.faults, db.outbox, async () => {
+        for (const op of msg.operations || []) {
+          const exists = await db.outbox.get(op.op_id);
+          if (!exists) {
+            await db.outbox.put({ ...op, status: "PENDING" });
+            imported += 1;
+          }
+        }
+        for (const f of msg.faults || []) {
+          const fExists = await db.faults.get(f.local_id);
+          if (!fExists) {
+            await db.faults.put({ ...f, sync_status: "PENDING" });
+          }
+        }
+      });
+      if (imported > 0) {
+        setMeshStatus(`Received ${imported} queued op(s) from peer tab`);
+        await Promise.all([loadLocalHistory(), refreshSyncStats()]);
+        if (effectiveOnline) {
+          await triggerManualSync();
+          await loadLocalHistory();
+        }
+      }
+    };
+    return () => ch.close();
+  }, [effectiveOnline, loadLocalHistory, refreshSyncStats, triggerManualSync]);
+
+  const handleMeshBroadcast = async () => {
+    if (typeof BroadcastChannel === "undefined") {
+      setMeshStatus("BroadcastChannel unsupported in this browser");
+      return;
+    }
+    const pendingOps = await db.outbox.where("status").equals("PENDING").toArray();
+    if (pendingOps.length === 0) {
+      setMeshStatus("No PENDING operations to relay");
+      return;
+    }
+    const localIds = pendingOps.map((o) => o.local_id);
+    const faultsToRelay = (
+      await Promise.all(localIds.map((id) => db.faults.get(id)))
+    ).filter((f): f is LocalFault => Boolean(f));
+    const ch = new BroadcastChannel("sainik_os_mesh_sim_v1");
+    ch.postMessage({ type: "MESH_RELAY", operations: pendingOps, faults: faultsToRelay });
+    ch.close();
+    setMeshStatus(`Broadcasted ${pendingOps.length} op(s) to peer tabs`);
+  };
+
   const selectedAsset = assets.find((a) => String(a.id) === assetId) || null;
 
   const handleSubmit = async (e: React.FormEvent) => {
@@ -432,7 +500,7 @@ export const FieldReportPage: React.FC = () => {
       setSeverity("medium");
       await Promise.all([loadLocalHistory(), refreshSyncStats()]);
 
-      if (!online) {
+      if (!effectiveOnline) {
         setStatusNotice({
           variant: "offline",
           text: `Saved locally (PENDING) for ${fault.asset_code || `Asset #${fault.asset_id}`}. Offline mode active — report will sync automatically when connectivity returns.`,
@@ -580,13 +648,43 @@ export const FieldReportPage: React.FC = () => {
 
         <button
           type="button"
-          disabled={!online || isSyncing}
+          disabled={!effectiveOnline || isSyncing}
           onClick={handleManualSync}
           className="inline-flex items-center justify-center gap-1.5 rounded-lg border border-[#79845A]/40 bg-[#79845A]/10 px-3 py-1.5 text-xs font-semibold text-[#79845A] transition hover:bg-[#79845A]/20 disabled:opacity-50"
         >
           <RefreshCw className={`h-3.5 w-3.5 ${isSyncing ? "animate-spin" : ""}`} />
           {isSyncing ? "Syncing..." : "Sync Now"}
         </button>
+      </div>
+
+      {/* Offline Mesh Simulation (BroadcastChannel Demo Only) */}
+      <div className="flex flex-wrap items-center justify-between gap-2 rounded-lg border border-[#344238] bg-[#19231D] px-4 py-2.5 text-xs">
+        <div>
+          <span className="font-semibold text-[#79845A]">
+            Offline Mesh Simulation (BroadcastChannel Multi-Tab Demo — Not Real LoRa)
+          </span>
+          <p className="text-[11px] text-[#A7B09F]">Status: {meshStatus}</p>
+        </div>
+        <div className="flex flex-wrap items-center gap-2">
+          <button
+            type="button"
+            onClick={() => setSimNetworkDown((v) => !v)}
+            className={`rounded border px-2.5 py-1 font-medium ${
+              simNetworkDown
+                ? "border-[#C65B50] bg-[#C65B50]/20 text-[#C65B50]"
+                : "border-[#344238] bg-[#202C24] text-[#E7EBDD]"
+            }`}
+          >
+            {simNetworkDown ? "Network Down (Demo: ON)" : "Network Down (Demo)"}
+          </button>
+          <button
+            type="button"
+            onClick={handleMeshBroadcast}
+            className="rounded border border-[#79845A]/50 bg-[#526B45]/25 px-2.5 py-1 font-medium text-[#E7EBDD] hover:bg-[#526B45]/40"
+          >
+            Broadcast Pending Outbox
+          </button>
+        </div>
       </div>
 
       {loadError && (
@@ -845,20 +943,85 @@ export const FieldReportPage: React.FC = () => {
             )}
           </div>
           {pendingPhoto && (
-            <div className="mt-2 flex items-center gap-3 text-xs text-[#A7B09F]">
-              <img
-                src={pendingPhoto.dataUrl}
-                alt="Fault attachment preview"
-                className="h-12 w-12 rounded object-cover"
-              />
-              <span className="truncate">{pendingPhoto.filename}</span>
-              <button
-                type="button"
-                onClick={() => setPendingPhoto(null)}
-                className="text-[#C65B50] hover:underline"
-              >
-                Remove
-              </button>
+            <div className="mt-2 space-y-2">
+              <div className="flex flex-wrap items-center gap-3 text-xs text-[#A7B09F]">
+                <img
+                  src={pendingPhoto.dataUrl}
+                  alt="Fault attachment preview"
+                  className="h-12 w-12 rounded object-cover"
+                />
+                <span className="truncate">{pendingPhoto.filename}</span>
+                {effectiveOnline && (
+                  <button
+                    type="button"
+                    disabled={suggestingPhoto}
+                    onClick={async () => {
+                      setSuggestingPhoto(true);
+                      try {
+                        const blob = dataUrlToBlob(
+                          pendingPhoto.dataUrl,
+                          pendingPhoto.contentType
+                        );
+                        const s = await intelligenceApi.suggestFaultFromPhoto(
+                          blob,
+                          pendingPhoto.filename
+                        );
+                        setPhotoSuggestion(s);
+                      } finally {
+                        setSuggestingPhoto(false);
+                      }
+                    }}
+                    className="rounded border border-[#79845A]/50 bg-[#526B45]/20 px-2.5 py-1 text-[11px] font-medium text-[#E7EBDD]"
+                  >
+                    {suggestingPhoto ? "Analyzing..." : "Suggest Fault (Advisory)"}
+                  </button>
+                )}
+                <button
+                  type="button"
+                  onClick={() => {
+                    setPendingPhoto(null);
+                    setPhotoSuggestion(null);
+                  }}
+                  className="text-[#C65B50] hover:underline"
+                >
+                  Remove
+                </button>
+              </div>
+              {photoSuggestion && (
+                <div className="rounded border border-[#D5A441]/40 bg-[#101713] p-3 text-xs">
+                  <p className="font-semibold text-[#D5A441]">
+                    Advisory Photo Suggestion (Technician Approval Required)
+                  </p>
+                  <p className="mt-1 text-[#E7EBDD]">
+                    <strong>Title:</strong> {photoSuggestion.suggested_title} (
+                    {photoSuggestion.suggested_severity})
+                  </p>
+                  <p className="mt-0.5 text-[#A7B09F]">
+                    {photoSuggestion.suggested_description}
+                  </p>
+                  <div className="mt-2 flex gap-2">
+                    <button
+                      type="button"
+                      onClick={() => {
+                        setTitle(photoSuggestion.suggested_title);
+                        setSeverity(photoSuggestion.suggested_severity);
+                        setDescription(photoSuggestion.suggested_description);
+                        setPhotoSuggestion(null);
+                      }}
+                      className="rounded bg-[#526B45] px-2.5 py-1 text-[11px] font-semibold text-[#E7EBDD]"
+                    >
+                      Approve &amp; Fill Form
+                    </button>
+                    <button
+                      type="button"
+                      onClick={() => setPhotoSuggestion(null)}
+                      className="rounded border border-[#344238] px-2.5 py-1 text-[11px] text-[#A7B09F]"
+                    >
+                      Dismiss
+                    </button>
+                  </div>
+                </div>
+              )}
             </div>
           )}
         </div>

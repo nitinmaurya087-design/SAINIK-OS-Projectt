@@ -18,7 +18,13 @@ import {
   XAxis,
   YAxis,
 } from "recharts";
-import { enterpriseApi, extractErrorMessage, inventoryApi } from "../api/client";
+import {
+  enterpriseApi,
+  extractErrorMessage,
+  intelligenceApi,
+  inventoryApi,
+  type InventoryForecastResponse,
+} from "../api/client";
 import { useAuth } from "../context/AuthContext";
 import { useNotifications } from "../context/NotificationContext";
 import type {
@@ -58,8 +64,9 @@ export const InventoryPage: React.FC = () => {
   const [categoryFilter, setCategoryFilter] = useState("all");
   const [stockFilter, setStockFilter] = useState("all");
   const [spareOnly, setSpareOnly] = useState(false);
-  const [tab, setTab] = useState<"catalogue" | "movements" | "radar">("catalogue");
+  const [tab, setTab] = useState<"catalogue" | "movements" | "radar" | "forecast">("catalogue");
   const [radar, setRadar] = useState<SparePartsRadarData | null>(null);
+  const [forecast, setForecast] = useState<InventoryForecastResponse | null>(null);
 
   const [selectedItem, setSelectedItem] = useState<InventoryItem | null>(null);
 
@@ -88,6 +95,7 @@ export const InventoryPage: React.FC = () => {
       setItems(itemData);
       setMovements(movData);
       enterpriseApi.getSparePartsRadar().then(setRadar).catch(() => {});
+      intelligenceApi.getInventoryForecast().then(setForecast).catch(() => {});
       setError(null);
       setSelectedItem((prev) =>
         prev ? itemData.find((i) => i.id === prev.id) ?? null : null
@@ -270,6 +278,18 @@ export const InventoryPage: React.FC = () => {
           >
             <Radar className="h-3.5 w-3.5" />
             Spare Parts Radar
+          </button>
+          <button
+            type="button"
+            onClick={() => setTab("forecast")}
+            className={`inline-flex items-center gap-1.5 rounded-lg border px-3 py-1.5 text-xs font-medium ${
+              tab === "forecast"
+                ? "border-[#79845A] bg-[#79845A]/15 text-[#79845A]"
+                : "border-[#344238] bg-[#202C24] text-[#A7B09F]"
+            }`}
+          >
+            <AlertTriangle className="h-3.5 w-3.5" />
+            30-Day Forecast {forecast && forecast.shortfall_items_count > 0 ? `(${forecast.shortfall_items_count})` : ""}
           </button>
           {isCommander && (
             <button
@@ -597,6 +617,68 @@ export const InventoryPage: React.FC = () => {
                 ))}
               </tbody>
             </table>
+          </div>
+        </div>
+      )}
+
+      {tab === "forecast" && (
+        <div className="space-y-4">
+          {forecast && forecast.alert_count > 0 && (
+            <div className="rounded-lg border border-[#D5A441]/50 bg-[#D5A441]/10 px-4 py-3 text-xs text-[#D5A441]">
+              <strong>Commander Stock Alert (Synthetic/Demo Forecast):</strong>{" "}
+              {forecast.shortfall_items_count} item(s) projected with 30-day demand shortfall; {forecast.alert_count} total low/critical alert(s).
+            </div>
+          )}
+          <div className="overflow-hidden rounded-lg border border-[#344238] bg-[#202C24]">
+            <div className="overflow-x-auto">
+              <table className="w-full text-left text-sm">
+                <thead className="border-b border-[#344238] bg-[#101713]/60 text-xs uppercase tracking-wider text-[#A7B09F]">
+                  <tr>
+                    <th className="px-4 py-3">Item</th>
+                    <th className="px-4 py-3">Available</th>
+                    <th className="px-4 py-3">30d Demand</th>
+                    <th className="px-4 py-3">Shortfall</th>
+                    <th className="px-4 py-3">Reorder Qty</th>
+                    <th className="px-4 py-3">Alert</th>
+                  </tr>
+                </thead>
+                <tbody className="divide-y divide-white/5">
+                  {(forecast?.items ?? []).map((row) => (
+                    <tr key={row.inventory_item_id}>
+                      <td className="px-4 py-3">
+                        <span className="font-mono text-xs text-[#79845A]">{row.item_code}</span>{" "}
+                        <span className="text-xs text-[#E7EBDD]">{row.name}</span>
+                      </td>
+                      <td className="px-4 py-3 font-mono text-xs text-[#E7EBDD]">
+                        {row.quantity_available}
+                      </td>
+                      <td className="px-4 py-3 font-mono text-xs text-[#E7EBDD]">
+                        {row.expected_30d_demand.toFixed(1)}
+                      </td>
+                      <td className="px-4 py-3 font-mono text-xs text-[#C65B50]">
+                        {row.shortfall}
+                      </td>
+                      <td className="px-4 py-3 font-mono text-xs font-semibold text-[#D5A441]">
+                        {row.recommended_reorder_qty}
+                      </td>
+                      <td className="px-4 py-3 text-xs">
+                        <span
+                          className={`rounded px-2 py-0.5 text-[10px] font-semibold ${
+                            row.alert_level === "CRITICAL"
+                              ? "bg-[#C65B50]/20 text-[#C65B50]"
+                              : row.alert_level === "LOW"
+                              ? "bg-[#D5A441]/20 text-[#D5A441]"
+                              : "bg-[#526B45]/25 text-[#E7EBDD]"
+                          }`}
+                        >
+                          {row.alert_level}
+                        </span>
+                      </td>
+                    </tr>
+                  ))}
+                </tbody>
+              </table>
+            </div>
           </div>
         </div>
       )}

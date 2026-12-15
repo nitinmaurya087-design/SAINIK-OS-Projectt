@@ -7,6 +7,7 @@ from fastapi.testclient import TestClient
 _test_db_fd, _test_db_path = tempfile.mkstemp(suffix=".db")
 os.close(_test_db_fd)
 os.environ["DATABASE_URL"] = f"sqlite:///{_test_db_path}"
+os.environ["LOGIN_RATE_LIMIT_PER_MIN"] = "200"
 
 from app.main import app  # noqa: E402
 

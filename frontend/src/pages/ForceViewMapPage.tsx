@@ -39,7 +39,10 @@ import {
   enterpriseApi,
   extractErrorMessage,
   gisApi,
+  intelligenceApi,
+  maintenanceApi,
   POLL_INTERVAL_MS,
+  type AssetRiskResult,
 } from "../api/client";
 import type { MapBaseStyle } from "../components/CesiumGlobeViewer";
 import { StatusBadge } from "../components/StatusBadge";
@@ -50,6 +53,7 @@ import type {
   Asset,
   GeoAOI,
   GeoAOIAnalysis,
+  MaintenanceRecord,
   VisibilityGrant,
 } from "../types";
 
@@ -182,6 +186,10 @@ export const ForceViewMapPage: React.FC = () => {
   const [aois, setAois] = useState<GeoAOI[]>([]);
   const [statusFilter, setStatusFilter] = useState<string>("all");
   const [selectedId, setSelectedId] = useState<number | null>(null);
+  const [colorByRisk, setColorByRisk] = useState(false);
+  const [riskByAssetId, setRiskByAssetId] = useState<Record<number, "LOW" | "MEDIUM" | "HIGH">>({});
+  const [selectedRisk, setSelectedRisk] = useState<AssetRiskResult | null>(null);
+  const [selectedMaint, setSelectedMaint] = useState<MaintenanceRecord[]>([]);
   const [lastUpdated, setLastUpdated] = useState<Date | null>(null);
   const [error, setError] = useState<string | null>(null);
   const [loading, setLoading] = useState(true);
@@ -230,6 +238,14 @@ export const ForceViewMapPage: React.FC = () => {
       ]);
       setAssets(assetData);
       setAois(aoiData);
+      intelligenceApi
+        .getTopRiskyAssets(20)
+        .then((list) => {
+          const map: Record<number, "LOW" | "MEDIUM" | "HIGH"> = {};
+          for (const item of list) map[item.asset_id] = item.risk_level;
+          setRiskByAssetId(map);
+        })
+        .catch(() => {});
       await db.syncMeta.put({
         key: "cached_assets",
         value: assetData,
@@ -401,6 +417,30 @@ export const ForceViewMapPage: React.FC = () => {
     () => assets.find((a) => a.id === selectedId) || null,
     [assets, selectedId]
   );
+
+  useEffect(() => {
+    if (!selectedId) {
+      setSelectedRisk(null);
+      setSelectedMaint([]);
+      return;
+    }
+    let cancelled = false;
+    intelligenceApi
+      .getAssetRisk(selectedId)
+      .then((d) => {
+        if (!cancelled) setSelectedRisk(d);
+      })
+      .catch(() => {});
+    maintenanceApi
+      .list({ asset_id: selectedId })
+      .then((rows) => {
+        if (!cancelled) setSelectedMaint(rows.slice(0, 3));
+      })
+      .catch(() => {});
+    return () => {
+      cancelled = true;
+    };
+  }, [selectedId]);
 
   // Sync markers in-place without duplicating
   useEffect(() => {
@@ -710,6 +750,21 @@ export const ForceViewMapPage: React.FC = () => {
             </button>
           ))}
 
+          {viewMode !== "2d" && (
+            <button
+              type="button"
+              onClick={() => setColorByRisk((v) => !v)}
+              className={`rounded border px-2 py-1 text-[11px] font-medium uppercase tracking-wide ${
+                colorByRisk
+                  ? "border-[#D5A441] bg-[#D5A441]/20 text-[#D5A441]"
+                  : "border-[#344238] bg-[#202C24] text-[#A7B09F] hover:text-[#E7EBDD]"
+              }`}
+              title="Color 3D assets by Predictive Risk (Synthetic/Demo)"
+            >
+              Risk View
+            </button>
+          )}
+
           {viewMode === "2d" && (
             <>
               <button
@@ -877,6 +932,8 @@ export const ForceViewMapPage: React.FC = () => {
               aois={showAoisLayer ? aois : []}
               baseStyle={baseStyle}
               selectedAssetId={selectedId}
+              riskByAssetId={riskByAssetId}
+              colorByRisk={colorByRisk}
               onSelectAsset={handleSelectAsset}
             />
           </Suspense>
@@ -894,6 +951,8 @@ export const ForceViewMapPage: React.FC = () => {
               assets={showAssetsLayer ? filteredAssets : []}
               aois={showAoisLayer ? aois : []}
               selectedAssetId={selectedId}
+              riskByAssetId={riskByAssetId}
+              colorByRisk={colorByRisk}
               onSelectAsset={handleSelectAsset}
             />
           </Suspense>
@@ -1224,6 +1283,41 @@ export const ForceViewMapPage: React.FC = () => {
                 </dd>
               </div>
             </dl>
+
+            {selectedRisk && (
+              <div className="mt-2.5 rounded border border-[#344238] bg-[#202C24] p-2.5 text-[11px]">
+                <div className="flex items-center justify-between">
+                  <span className="font-semibold text-[#79845A]">Risk (Demo ML)</span>
+                  <span
+                    className={`rounded px-1.5 py-0.5 text-[10px] font-semibold ${
+                      selectedRisk.risk_level === "HIGH"
+                        ? "bg-[#C65B50]/20 text-[#C65B50]"
+                        : selectedRisk.risk_level === "MEDIUM"
+                        ? "bg-[#D5A441]/20 text-[#D5A441]"
+                        : "bg-[#526B45]/25 text-[#E7EBDD]"
+                    }`}
+                  >
+                    {selectedRisk.risk_level} ({Math.round(selectedRisk.risk_probability * 100)}%)
+                  </span>
+                </div>
+                <ul className="mt-1 space-y-0.5 text-[10px] text-[#A7B09F]">
+                  {selectedRisk.top_reasons.slice(0, 3).map((r) => (
+                    <li key={r.feature}>• {r.label}: {r.value}</li>
+                  ))}
+                </ul>
+              </div>
+            )}
+
+            {selectedMaint.length > 0 && (
+              <div className="mt-2 rounded border border-[#344238] bg-[#202C24] p-2.5 text-[10px]">
+                <p className="font-semibold text-[#79845A]">Maintenance History</p>
+                {selectedMaint.map((m) => (
+                  <p key={m.id} className="mt-0.5 truncate text-[#A7B09F]">
+                    • {m.title} ({m.status})
+                  </p>
+                ))}
+              </div>
+            )}
 
             <p className="mt-3 text-[11px] text-[#A7B09F]">
               Last updated:{" "}

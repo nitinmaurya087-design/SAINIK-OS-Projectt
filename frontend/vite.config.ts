@@ -45,7 +45,7 @@ export default defineConfig({
         cleanupOutdatedCaches: true,
         runtimeCaching: [
           {
-            urlPattern: /\/(auth|sync|assets|faults|dashboard|inventory|maintenance|gis|audit|privacy|telemetry|readiness)(\/|$)/,
+            urlPattern: /\/(auth|sync|assets|faults|dashboard|inventory|maintenance|gis|audit|privacy|telemetry|readiness|assistant|security)(\/|$)/,
             handler: "NetworkOnly",
           },
         ],

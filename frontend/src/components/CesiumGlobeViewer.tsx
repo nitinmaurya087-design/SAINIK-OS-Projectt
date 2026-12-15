@@ -11,6 +11,8 @@ interface CesiumGlobeViewerProps {
   aois: GeoAOI[];
   baseStyle?: MapBaseStyle;
   selectedAssetId?: number | null;
+  riskByAssetId?: Record<number, "LOW" | "MEDIUM" | "HIGH">;
+  colorByRisk?: boolean;
   onSelectAsset: (assetId: number) => void;
 }
 
@@ -18,6 +20,12 @@ const STATUS_CESIUM: Record<string, Cesium.Color> = {
   operational: Cesium.Color.fromCssColorString("#526B45"),
   faulty: Cesium.Color.fromCssColorString("#C65B50"),
   maintenance: Cesium.Color.fromCssColorString("#D5A441"),
+};
+
+const RISK_CESIUM: Record<string, Cesium.Color> = {
+  LOW: Cesium.Color.fromCssColorString("#526B45"),
+  MEDIUM: Cesium.Color.fromCssColorString("#D5A441"),
+  HIGH: Cesium.Color.fromCssColorString("#C65B50"),
 };
 
 function createImageryProvider(style: MapBaseStyle): Cesium.ImageryProvider {
@@ -45,6 +53,8 @@ export const CesiumGlobeViewer: React.FC<CesiumGlobeViewerProps> = ({
   aois,
   baseStyle = "osm",
   selectedAssetId,
+  riskByAssetId,
+  colorByRisk = false,
   onSelectAsset,
 }) => {
   const wrapperRef = useRef<HTMLDivElement | null>(null);
@@ -241,7 +251,11 @@ export const CesiumGlobeViewer: React.FC<CesiumGlobeViewerProps> = ({
     }
 
     for (const asset of assets) {
-      const color = STATUS_CESIUM[asset.status] || Cesium.Color.fromCssColorString("#79845A");
+      const riskLvl = riskByAssetId?.[asset.id];
+      const color =
+        colorByRisk && riskLvl
+          ? RISK_CESIUM[riskLvl] || Cesium.Color.fromCssColorString("#79845A")
+          : STATUS_CESIUM[asset.status] || Cesium.Color.fromCssColorString("#79845A");
       const isSelected = asset.id === selectedAssetId;
       viewer.entities.add({
         id: `asset-${asset.id}`,
@@ -280,7 +294,7 @@ export const CesiumGlobeViewer: React.FC<CesiumGlobeViewerProps> = ({
         },
       });
     }
-  }, [assets, aois, selectedAssetId]);
+  }, [assets, aois, selectedAssetId, riskByAssetId, colorByRisk]);
 
   const handleZoom = (direction: "in" | "out") => {
     const v = viewerRef.current;

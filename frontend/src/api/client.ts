@@ -62,7 +62,7 @@ export function getStoredUser(): User | null {
 
 export const apiClient = axios.create({
   baseURL: API_BASE_URL,
-  timeout: 10000,
+  timeout: 30000,
 });
 
 apiClient.interceptors.request.use((config) => {
@@ -95,12 +95,19 @@ export function extractErrorMessage(err: unknown, fallback = "Request failed"): 
 }
 
 export const authApi = {
-  async login(username: string, password: string) {
+  async login(username: string, password: string, totp_code?: string) {
+    const payload: { username: string; password: string; totp_code?: string } = {
+      username,
+      password,
+    };
+    if (totp_code && totp_code.trim()) {
+      payload.totp_code = totp_code.trim();
+    }
     const { data } = await apiClient.post<{
       access_token: string;
       token_type: string;
       user: User;
-    }>("/auth/login", { username, password });
+    }>("/auth/login", payload);
     return data;
   },
   async me() {
@@ -416,5 +423,223 @@ export const reportsApi = {
     link.click();
     link.remove();
     URL.revokeObjectURL(url);
+  },
+};
+
+export interface RiskReason {
+  feature: string;
+  label: string;
+  value: number;
+  impact: number;
+}
+
+export interface AssetRiskResult {
+  asset_id: number;
+  asset_code: string;
+  asset_name: string;
+  asset_type: string;
+  status: string;
+  risk_probability: number;
+  risk_level: "LOW" | "MEDIUM" | "HIGH";
+  estimated_days_to_failure: number;
+  top_reasons: RiskReason[];
+  is_synthetic_demo: boolean;
+  demo_notice: string;
+}
+
+export interface ResourcePlanResult {
+  id: number;
+  title: string;
+  duration_days: number;
+  requirements: Record<string, number>;
+  readiness_score: number;
+  verdict: "GO" | "CAUTION" | "NO-GO";
+  total_requested: number;
+  total_fulfilled: number;
+  selected_assets: Array<{
+    asset_id: number;
+    code: string;
+    name: string;
+    asset_type: string;
+    unit_name: string;
+    risk_probability: number;
+    risk_level: "LOW" | "MEDIUM" | "HIGH";
+  }>;
+  risky_assets: Array<{ asset_id: number; code: string; risk_level: string }>;
+  parts_summary: { out_of_stock_count: number; low_stock_count: number };
+  recommended_actions: string[];
+  is_advisory_only: boolean;
+  is_synthetic_demo: boolean;
+  created_at?: string | null;
+}
+
+export interface InventoryForecastItem {
+  inventory_item_id: number;
+  item_code: string;
+  name: string;
+  category: string;
+  compatible_asset_types: string;
+  quantity_available: number;
+  minimum_stock_level: number;
+  expected_30d_demand: number;
+  shortfall: number;
+  recommended_reorder_qty: number;
+  alert_level: "CRITICAL" | "LOW" | "OK";
+}
+
+export interface InventoryForecastResponse {
+  horizon_days: number;
+  total_items: number;
+  shortfall_items_count: number;
+  alert_count: number;
+  alerts: InventoryForecastItem[];
+  items: InventoryForecastItem[];
+  is_synthetic_demo: boolean;
+}
+
+export const intelligenceApi = {
+  async getAssetRisk(assetId: number) {
+    const { data } = await apiClient.get<AssetRiskResult>(`/assets/${assetId}/risk`);
+    return data;
+  },
+  async getTopRiskyAssets(limit = 5) {
+    const { data } = await apiClient.get<AssetRiskResult[]>("/assets/risk/top", {
+      params: { limit },
+    });
+    return data;
+  },
+  async createReadinessPlan(payload: {
+    title: string;
+    requirements: Record<string, number>;
+    duration_days: number;
+  }) {
+    const { data } = await apiClient.post<ResourcePlanResult>("/readiness/plan", payload);
+    return data;
+  },
+  async listReadinessPlans(limit = 10) {
+    const { data } = await apiClient.get<ResourcePlanResult[]>("/readiness/plans", {
+      params: { limit },
+    });
+    return data;
+  },
+  async getInventoryForecast() {
+    const { data } = await apiClient.get<InventoryForecastResponse>("/inventory/forecast");
+    return data;
+  },
+  async queryAssistant(question: string) {
+    const { data } = await apiClient.post<{
+      supported: boolean;
+      answer: string;
+      citations: Array<{ source: string; title: string; excerpt: string; score: number }>;
+      mode: string;
+      is_synthetic_demo: boolean;
+    }>("/assistant/query", { question });
+    return data;
+  },
+  async suggestFaultFromPhoto(file: Blob, filename: string) {
+    const form = new FormData();
+    form.append("file", file, filename);
+    const { data } = await apiClient.post<{
+      suggested_title: string;
+      suggested_severity: "low" | "medium" | "high" | "critical";
+      suggested_description: string;
+      requires_technician_approval: boolean;
+      auto_submitted: boolean;
+      is_synthetic_demo: boolean;
+    }>("/faults/suggest-from-photo", form);
+    return data;
+  },
+  async getTelemetryAnomalies() {
+    const { data } = await apiClient.get<{
+      total_assets: number;
+      anomaly_count: number;
+      anomalies: Array<{
+        asset_id: number;
+        code: string;
+        name: string;
+        status: string;
+        z_score: number;
+        isolation_forest_flag: boolean;
+        severity: string;
+        reason: string;
+      }>;
+      is_synthetic_demo: boolean;
+    }>("/telemetry/anomalies");
+    return data;
+  },
+  async scanTelemetryAnomalies() {
+    const { data } = await apiClient.post<{
+      total_assets: number;
+      anomaly_count: number;
+      anomalies: Array<{
+        asset_id: number;
+        code: string;
+        name: string;
+        status: string;
+        z_score: number;
+        isolation_forest_flag: boolean;
+        severity: string;
+        reason: string;
+      }>;
+      is_synthetic_demo: boolean;
+    }>("/telemetry/anomalies/scan");
+    return data;
+  },
+  async simulateWhatIf(unavailable_asset_ids: number[]) {
+    const { data } = await apiClient.post<{
+      before: {
+        operational_assets: number;
+        readiness_percentage: number;
+        readiness_score: number;
+        readiness_status: string;
+      };
+      after: {
+        operational_assets: number;
+        readiness_percentage: number;
+        readiness_score: number;
+        readiness_status: string;
+      };
+      delta_score: number;
+      affected_assets: Array<{ id: number; code: string; name: string; current_status: string }>;
+      mutated_database: boolean;
+      is_synthetic_demo: boolean;
+    }>("/readiness/simulate", { unavailable_asset_ids });
+    return data;
+  },
+  async getSecurityOverview() {
+    const { data } = await apiClient.get<{
+      audit_chain: { valid: boolean; total_entries: number; latest_hash: string };
+      totp_enabled: boolean;
+      login_rate_limit_per_min: number;
+      privacy_strict_unit_scope: boolean;
+      security_headers: string[];
+      login_events: Array<{
+        id: number;
+        username: string;
+        outcome: string;
+        ip_address: string;
+        detail: string;
+        created_at: string | null;
+      }>;
+    }>("/security/overview");
+    return data;
+  },
+  async setupTotp() {
+    const { data } = await apiClient.post<{
+      secret: string;
+      otpauth_uri: string;
+      totp_enabled: boolean;
+    }>("/security/totp/setup");
+    return data;
+  },
+  async enableTotp(code: string) {
+    const { data } = await apiClient.post<{ totp_enabled: boolean }>("/security/totp/enable", {
+      code,
+    });
+    return data;
+  },
+  async disableTotp() {
+    const { data } = await apiClient.post<{ totp_enabled: boolean }>("/security/totp/disable");
+    return data;
   },
 };

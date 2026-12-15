@@ -19,6 +19,8 @@ class User(Base):
     role = Column(String(32), nullable=False, default="technician")  # commander | technician
     unit_name = Column(String(64), nullable=False, default="Alpha Squadron")
     hashed_password = Column(String(256), nullable=False)
+    totp_secret = Column(String(64), nullable=True)
+    totp_enabled = Column(Boolean, default=False, nullable=False)
     is_active = Column(Boolean, default=True, nullable=False)
     created_at = Column(DateTime(timezone=True), default=utcnow, nullable=False)
 
@@ -58,6 +60,7 @@ class Fault(Base):
     reported_by_name = Column(String(128), nullable=False)
     created_at = Column(DateTime(timezone=True), default=utcnow, nullable=False)
     updated_at = Column(DateTime(timezone=True), default=utcnow, onupdate=utcnow, nullable=False)
+
 
     asset = relationship("Asset", back_populates="faults")
     reporter = relationship("User", back_populates="reported_faults")
@@ -104,6 +107,7 @@ class InventoryItem(Base):
     created_at = Column(DateTime(timezone=True), default=utcnow, nullable=False)
     updated_at = Column(DateTime(timezone=True), default=utcnow, onupdate=utcnow, nullable=False)
 
+
     movements = relationship("StockMovement", back_populates="item", cascade="all, delete-orphan")
 
 
@@ -137,6 +141,7 @@ class MaintenanceRecord(Base):
     authorized_by_name = Column(String(128), nullable=False)
     created_at = Column(DateTime(timezone=True), default=utcnow, nullable=False)
     updated_at = Column(DateTime(timezone=True), default=utcnow, onupdate=utcnow, nullable=False)
+
     completed_at = Column(DateTime(timezone=True), nullable=True)
 
     asset = relationship("Asset")
@@ -202,3 +207,44 @@ class GeoAOI(Base):
     created_by_name = Column(String(128), nullable=False)
     created_at = Column(DateTime(timezone=True), default=utcnow, nullable=False)
     updated_at = Column(DateTime(timezone=True), default=utcnow, onupdate=utcnow, nullable=False)
+
+
+class ResourcePlan(Base):
+    __tablename__ = "resource_plans"
+
+    id = Column(Integer, primary_key=True, index=True)
+    title = Column(String(128), nullable=False)
+    duration_days = Column(Integer, nullable=False, default=7)
+    requirements_json = Column(Text, nullable=False)
+    readiness_score = Column(Float, nullable=False)
+    verdict = Column(String(16), nullable=False)  # GO | CAUTION | NO-GO
+    result_json = Column(Text, nullable=False)
+    created_by_id = Column(Integer, ForeignKey("users.id"), nullable=False)
+    created_by_name = Column(String(128), nullable=False)
+    created_at = Column(DateTime(timezone=True), default=utcnow, nullable=False)
+
+
+class AssetTypePart(Base):
+    __tablename__ = "asset_type_parts"
+
+    id = Column(Integer, primary_key=True, index=True)
+    asset_type = Column(String(64), nullable=False, index=True)
+    inventory_item_id = Column(
+        Integer, ForeignKey("inventory_items.id", ondelete="CASCADE"), nullable=False, index=True
+    )
+    part_usage_rate = Column(Float, nullable=False, default=1.0)
+    created_at = Column(DateTime(timezone=True), default=utcnow, nullable=False)
+
+    inventory_item = relationship("InventoryItem")
+
+
+class LoginEvent(Base):
+    __tablename__ = "login_events"
+
+    id = Column(Integer, primary_key=True, index=True)
+    user_id = Column(Integer, ForeignKey("users.id", ondelete="SET NULL"), nullable=True, index=True)
+    username = Column(String(64), nullable=False, index=True)
+    outcome = Column(String(32), nullable=False)  # success | failed | mfa_required
+    ip_address = Column(String(64), nullable=False, default="unknown")
+    detail = Column(String(256), nullable=False, default="")
+    created_at = Column(DateTime(timezone=True), default=utcnow, nullable=False)

@@ -9,6 +9,8 @@ export const LoginPage: React.FC = () => {
   const navigate = useNavigate();
   const [username, setUsername] = useState("");
   const [password, setPassword] = useState("");
+  const [totpCode, setTotpCode] = useState("");
+  const [showTotp, setShowTotp] = useState(false);
   const [error, setError] = useState<string | null>(null);
   const [submitting, setSubmitting] = useState(false);
 
@@ -17,10 +19,14 @@ export const LoginPage: React.FC = () => {
     setError(null);
     setSubmitting(true);
     try {
-      const user = await login(username.trim(), password);
+      const user = await login(username.trim(), password, showTotp ? totpCode.trim() : undefined);
       navigate(user.role === "commander" ? "/" : "/field", { replace: true });
     } catch (err) {
-      setError(extractErrorMessage(err, "Authentication failed"));
+      const msg = extractErrorMessage(err, "Authentication failed");
+      if (msg.toLowerCase().includes("totp")) {
+        setShowTotp(true);
+      }
+      setError(msg);
     } finally {
       setSubmitting(false);
     }
@@ -94,6 +100,27 @@ export const LoginPage: React.FC = () => {
               />
             </div>
           </div>
+
+          {showTotp && (
+            <div>
+              <label
+                htmlFor="totpCode"
+                className="mb-1.5 block text-xs font-medium uppercase tracking-wider text-[#A7B09F]"
+              >
+                TOTP MFA Code
+              </label>
+              <input
+                id="totpCode"
+                type="text"
+                inputMode="numeric"
+                autoComplete="one-time-code"
+                value={totpCode}
+                onChange={(e) => setTotpCode(e.target.value)}
+                placeholder="Enter 6-digit authenticator code"
+                className="w-full rounded-lg border border-[#344238] bg-[#101713] px-3 py-2.5 font-mono text-sm text-[#E7EBDD] placeholder-[#A7B09F]/50 focus:border-[#79845A] focus:outline-none"
+              />
+            </div>
+          )}
 
           <button
             type="submit"

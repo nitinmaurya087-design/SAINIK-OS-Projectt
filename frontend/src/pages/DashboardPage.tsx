@@ -20,7 +20,13 @@ import {
   XAxis,
   YAxis,
 } from "recharts";
-import { dashboardApi, extractErrorMessage, POLL_INTERVAL_MS } from "../api/client";
+import {
+  dashboardApi,
+  extractErrorMessage,
+  intelligenceApi,
+  POLL_INTERVAL_MS,
+  type AssetRiskResult,
+} from "../api/client";
 import type { DashboardSummary } from "../types";
 import { StatusBadge } from "../components/StatusBadge";
 import { useNotifications } from "../context/NotificationContext";
@@ -34,6 +40,7 @@ const STATUS_COLORS: Record<string, string> = {
 export const DashboardPage: React.FC = () => {
   const { online, syncStats } = useNotifications();
   const [summary, setSummary] = useState<DashboardSummary | null>(null);
+  const [topRisky, setTopRisky] = useState<AssetRiskResult[]>([]);
   const [loading, setLoading] = useState(true);
   const [error, setError] = useState<string | null>(null);
   const [lastUpdated, setLastUpdated] = useState<Date | null>(null);
@@ -44,6 +51,10 @@ export const DashboardPage: React.FC = () => {
       setSummary(data);
       setError(null);
       setLastUpdated(new Date());
+      intelligenceApi
+        .getTopRiskyAssets(5)
+        .then(setTopRisky)
+        .catch(() => {});
     } catch (err) {
       setError(extractErrorMessage(err, "Unable to load dashboard telemetry"));
     } finally {
@@ -447,6 +458,65 @@ export const DashboardPage: React.FC = () => {
           )}
         </div>
       </div>
+
+      {/* Predictive Maintenance Top 5 Risky Assets (Synthetic/Demo) */}
+      {topRisky.length > 0 && (
+        <div className="rounded-lg border border-[#344238] bg-[#202C24] p-5">
+          <div className="mb-3 flex flex-wrap items-center justify-between gap-2">
+            <div>
+              <h2 className="text-sm font-semibold uppercase tracking-wider text-[#79845A]">
+                Top 5 Risky Assets — Predictive Maintenance
+              </h2>
+              <p className="text-[11px] text-[#A7B09F]">
+                Synthetic/Demo RandomForest 30-day failure probability (educational prototype)
+              </p>
+            </div>
+            <Link
+              to="/assets"
+              className="text-xs font-medium text-[#79845A] hover:underline"
+            >
+              Inspect Assets
+            </Link>
+          </div>
+          <div className="grid grid-cols-1 gap-2.5 sm:grid-cols-2 lg:grid-cols-5">
+            {topRisky.map((item) => (
+              <div
+                key={item.asset_id}
+                className="rounded border border-[#344238] bg-[#101713]/70 p-3 text-xs"
+              >
+                <div className="flex items-center justify-between gap-1">
+                  <span className="font-mono font-semibold text-[#E7EBDD]">
+                    {item.asset_code}
+                  </span>
+                  <span
+                    className={`rounded px-1.5 py-0.5 text-[10px] font-semibold ${
+                      item.risk_level === "HIGH"
+                        ? "bg-[#C65B50]/20 text-[#C65B50]"
+                        : item.risk_level === "MEDIUM"
+                        ? "bg-[#D5A441]/20 text-[#D5A441]"
+                        : "bg-[#526B45]/25 text-[#E7EBDD]"
+                    }`}
+                  >
+                    {item.risk_level}
+                  </span>
+                </div>
+                <p className="mt-1 truncate text-[#A7B09F]">{item.asset_name}</p>
+                <p className="mt-1 font-mono text-sm font-bold text-[#E7EBDD]">
+                  {Math.round(item.risk_probability * 100)}%{" "}
+                  <span className="text-[10px] font-normal text-[#A7B09F]">
+                    (~{item.estimated_days_to_failure}d)
+                  </span>
+                </p>
+                {item.top_reasons[0] && (
+                  <p className="mt-1 truncate text-[10px] text-[#A7B09F]">
+                    Top: {item.top_reasons[0].label}
+                  </p>
+                )}
+              </div>
+            ))}
+          </div>
+        </div>
+      )}
     </div>
   );
 };

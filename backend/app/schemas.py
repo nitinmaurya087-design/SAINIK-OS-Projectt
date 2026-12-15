@@ -24,6 +24,7 @@ class UserOut(BaseModel):
 class LoginRequest(BaseModel):
     username: str
     password: str
+    totp_code: Optional[str] = None
 
 
 class TokenResponse(BaseModel):
