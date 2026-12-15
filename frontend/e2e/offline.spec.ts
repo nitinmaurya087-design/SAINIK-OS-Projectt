@@ -229,6 +229,7 @@ test.describe("SAINIK OS Real-Browser Offline-First Verification", () => {
 
     await page.goto("/map");
     await expect(page.getByText(/forceview live gis & 3d twin/i)).toBeVisible();
+    await expect(page.getByText(/20\/20 ASSETS/i)).toBeVisible({ timeout: 15000 });
 
     // Open Layers panel & test style switch + coordinate/asset search
     await page.getByRole("button", { name: /^layers$/i }).click();
