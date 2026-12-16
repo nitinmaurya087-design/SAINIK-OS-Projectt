@@ -3,7 +3,11 @@ from contextlib import asynccontextmanager
 from datetime import datetime, timedelta, timezone
 import json
 import logging
+import os
 from pathlib import Path
+import resource
+import sys
+import threading
 import time
 from typing import Optional
 
@@ -136,6 +140,49 @@ def _fault_to_out(fault: Fault) -> FaultOut:
     )
 
 
+_PROCESS_START_MONOTONIC = time.monotonic()
+
+
+def _read_process_metrics() -> dict:
+    """Collect lightweight process CPU, RSS memory, load average, and thread metrics."""
+    usage = resource.getrusage(resource.RUSAGE_SELF)
+    # macOS ru_maxrss is in bytes; Linux ru_maxrss is in kilobytes
+    divisor = (1024 * 1024) if sys.platform == "darwin" else 1024
+    peak_rss_mb = round(usage.ru_maxrss / divisor, 2)
+    current_rss_mb = peak_rss_mb
+
+    proc_status = Path("/proc/self/status")
+    if proc_status.exists():
+        try:
+            for line in proc_status.read_text(encoding="utf-8").splitlines():
+                if line.startswith("VmRSS:"):
+                    kb = int(line.split()[1])
+                    current_rss_mb = round(kb / 1024, 2)
+                elif line.startswith("VmHWM:"):
+                    kb = int(line.split()[1])
+                    peak_rss_mb = round(kb / 1024, 2)
+        except Exception:
+            pass
+
+    load_avg = None
+    if hasattr(os, "getloadavg"):
+        try:
+            load_avg = [round(x, 2) for x in os.getloadavg()]
+        except OSError:
+            load_avg = None
+
+    return {
+        "uptime_seconds": round(time.monotonic() - _PROCESS_START_MONOTONIC, 1),
+        "pid": os.getpid(),
+        "memory_rss_mb": current_rss_mb,
+        "memory_peak_rss_mb": peak_rss_mb,
+        "cpu_user_seconds": round(usage.ru_utime, 3),
+        "cpu_system_seconds": round(usage.ru_stime, 3),
+        "load_avg_1m_5m_15m": load_avg,
+        "active_threads": threading.active_count(),
+    }
+
+
 @app.get("/health")
 def health_check(db: Session = Depends(get_db)):
     db_ok = True
@@ -149,7 +196,29 @@ def health_check(db: Session = Depends(get_db)):
         "status": "ok" if db_ok else "degraded",
         "service": "sainik-os-api",
         "database": "connected" if db_ok else "error",
-        "uploads_writable": os.access(upload_path, os.W_OK) if (os := __import__("os")) else True,
+        "uploads_writable": os.access(upload_path, os.W_OK),
+    }
+
+
+@app.get("/security/diagnostics")
+def get_system_diagnostics(
+    db: Session = Depends(get_db),
+    current_user: User = Depends(require_commander),
+):
+    db_ok = True
+    try:
+        db.execute(text("SELECT 1"))
+    except Exception:
+        db_ok = False
+    metrics = _read_process_metrics()
+    return {
+        "service": "sainik-os-api",
+        "database": "connected" if db_ok else "error",
+        "email_delivery_configured": bool(
+            settings.SMTP_HOST.strip() and settings.CONTACT_NOTIFY_TO.strip()
+        ),
+        **metrics,
+        "container_scope_note": "Process-level metrics measured inside the API container; host/hypervisor metrics require Render paid plan.",
     }
 
 
@@ -714,14 +783,27 @@ def _send_contact_notification_email(row: ContactRequest) -> tuple[bool, bool]:
         f"Message:\n{row.message}\n"
     )
     try:
-        with smtplib.SMTP(settings.SMTP_HOST.strip(), settings.SMTP_PORT, timeout=8) as smtp:
-            smtp.starttls()
-            if settings.SMTP_USER.strip() and settings.SMTP_PASSWORD:
-                smtp.login(settings.SMTP_USER.strip(), settings.SMTP_PASSWORD)
-            smtp.send_message(msg)
+        host = settings.SMTP_HOST.strip()
+        if settings.SMTP_USE_SSL:
+            with smtplib.SMTP_SSL(host, settings.SMTP_PORT, timeout=8) as smtp:
+                if settings.SMTP_USER.strip() and settings.SMTP_PASSWORD:
+                    smtp.login(settings.SMTP_USER.strip(), settings.SMTP_PASSWORD)
+                smtp.send_message(msg)
+        else:
+            with smtplib.SMTP(host, settings.SMTP_PORT, timeout=8) as smtp:
+                if settings.SMTP_USE_TLS:
+                    smtp.starttls()
+                if settings.SMTP_USER.strip() and settings.SMTP_PASSWORD:
+                    smtp.login(settings.SMTP_USER.strip(), settings.SMTP_PASSWORD)
+                smtp.send_message(msg)
+        _logger.info("Contact notification email sent for %s", row.reference_id)
         return True, True
     except Exception as exc:
-        logger.warning("Contact notification email failed: %s", type(exc).__name__)
+        _logger.warning(
+            "Contact notification email failed for %s: %s",
+            row.reference_id,
+            type(exc).__name__,
+        )
         return True, False
 
 
@@ -785,16 +867,22 @@ def submit_public_contact(
     db.add(row)
     db.commit()
     email_configured, email_sent = _send_contact_notification_email(row)
+    email_status = "sent" if email_sent else ("failed" if email_configured else "unconfigured")
     return {
         "reference_id": ref_id,
         "persisted": True,
         "duplicate": False,
         "email_delivery_configured": email_configured,
         "email_sent": email_sent,
+        "email_status": email_status,
         "message": (
             "Evaluation request saved and notification dispatched."
             if email_sent
-            else "Evaluation request saved to Command Operations database. Outbound email delivery is not configured in this environment."
+            else (
+                "Evaluation request saved to Command Operations database; email notification delivery failed."
+                if email_configured
+                else "Evaluation request saved to Command Operations database. Outbound email delivery is not configured in this environment."
+            )
         ),
     }
 

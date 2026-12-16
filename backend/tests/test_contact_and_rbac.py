@@ -140,3 +140,26 @@ def test_contact_notification_smtp_provider_hook(monkeypatch):
     assert len(sent_messages) == 1
     assert "SNK-REQ-TESTSMTP" in sent_messages[0]["Subject"]
 
+
+def test_security_diagnostics_rbac_and_metrics(client):
+    assert client.get("/security/diagnostics").status_code == 401
+    tech_headers = _headers(client, "technician", "Tech@123")
+    assert client.get("/security/diagnostics", headers=tech_headers).status_code == 403
+
+    cmd_headers = _headers(client, "commander", "Commander@123")
+    res = client.get("/security/diagnostics", headers=cmd_headers)
+    assert res.status_code == 200
+    body = res.json()
+    assert body["service"] == "sainik-os-api"
+    assert body["database"] == "connected"
+    assert body["memory_rss_mb"] > 0
+    assert body["uptime_seconds"] >= 0
+    assert "cpu_user_seconds" in body
+    assert "container_scope_note" in body
+    # Ensure no secrets leak
+    serialized = str(body)
+    assert "SECRET_KEY" not in serialized
+    assert "DATABASE_URL" not in serialized
+    assert "SMTP_PASSWORD" not in serialized
+
+
