@@ -1,6 +1,6 @@
 import React, { useEffect, useState } from "react";
-import { useNavigate } from "react-router-dom";
-import { KeyRound, Lock, Shield, User as UserIcon } from "lucide-react";
+import { useNavigate, Link } from "react-router-dom";
+import { ArrowLeft, KeyRound, Lock, Shield, User as UserIcon } from "lucide-react";
 import { useAuth } from "../context/AuthContext";
 import { authApi, extractErrorMessage, setStoredSession } from "../api/client";
 
@@ -58,7 +58,7 @@ export const LoginPage: React.FC = () => {
     setSubmitting(true);
     try {
       const user = await login(username.trim(), password, showTotp ? totpCode.trim() : undefined);
-      navigate(user.role === "commander" ? "/" : "/field", { replace: true });
+      navigate(user.role === "commander" ? "/dashboard" : "/field", { replace: true });
     } catch (err) {
       const msg = extractErrorMessage(err, "Authentication failed");
       if (msg.toLowerCase().includes("totp")) {
@@ -71,8 +71,17 @@ export const LoginPage: React.FC = () => {
   };
 
   return (
-    <div className="flex min-h-screen items-center justify-center bg-[#101713] px-4">
-      <div className="w-full max-w-md rounded-lg border border-[#344238] bg-[#202C24] p-8 shadow-2xl">
+    <div className="flex min-h-screen flex-col items-center justify-center bg-[#080A09] px-4 py-8">
+      <div className="mb-4 w-full max-w-md">
+        <Link
+          to="/showcase"
+          className="inline-flex items-center gap-1.5 font-mono-tech text-xs uppercase tracking-wider text-[#A7B09F] transition hover:text-[#E7EBDD]"
+        >
+          <ArrowLeft className="h-3.5 w-3.5" />
+          Back to Public Showcase
+        </Link>
+      </div>
+      <div className="w-full max-w-md border border-[#2B352E] bg-[#111613] p-8 shadow-2xl">
         <div className="mb-8 flex flex-col items-center text-center">
           <div className="mb-4 flex h-14 w-14 items-center justify-center rounded-lg border border-[#79845A]/30 bg-[#79845A]/15 text-[#79845A]">
             <Shield className="h-7 w-7" />

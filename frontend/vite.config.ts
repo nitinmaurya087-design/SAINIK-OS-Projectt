@@ -41,6 +41,7 @@ export default defineConfig({
         globPatterns: ["**/*.{js,css,html,svg,png,ico,woff2}"],
         globIgnores: [
           "cesium/**",
+          "media/**",
           "assets/CesiumGlobeViewer-*",
           "assets/ThreeTacticalViewer-*",
         ],

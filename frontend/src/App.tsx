@@ -18,13 +18,23 @@ import { ReportsPage } from "./pages/ReportsPage";
 import { ReadinessPlannerPage } from "./pages/ReadinessPlannerPage";
 import { AssistantPage } from "./pages/AssistantPage";
 import { SecurityPage } from "./pages/SecurityPage";
+import { PublicShowcasePage } from "./pages/PublicShowcasePage";
 
-const HomeRedirect: React.FC = () => {
-  const { user } = useAuth();
-  if (user?.role === "commander") {
-    return <DashboardPage />;
+const RootEntry: React.FC = () => {
+  const { token, user, loading } = useAuth();
+  if (loading) {
+    return (
+      <div className="flex min-h-screen items-center justify-center bg-[#080A09] text-[#A7B09F]">
+        <span className="font-mono-tech text-xs uppercase tracking-widest">
+          Initializing Command Boundary...
+        </span>
+      </div>
+    );
   }
-  return <Navigate to="/field" replace />;
+  if (token && user) {
+    return <Navigate to={user.role === "commander" ? "/dashboard" : "/field"} replace />;
+  }
+  return <PublicShowcasePage />;
 };
 
 export const App: React.FC = () => {
@@ -34,10 +44,12 @@ export const App: React.FC = () => {
         <AuthProvider>
           <NotificationProvider>
             <Routes>
+              <Route path="/" element={<RootEntry />} />
+              <Route path="/showcase" element={<PublicShowcasePage />} />
               <Route path="/login" element={<LoginPage />} />
               <Route element={<ProtectedRoute />}>
                 <Route element={<Layout />}>
-                  <Route path="/" element={<HomeRedirect />} />
+                  <Route path="/dashboard" element={<DashboardPage />} />
                   <Route path="/map" element={<ForceViewMapPage />} />
                   <Route path="/assets" element={<AssetsPage />} />
                   <Route path="/faults" element={<FaultsPage />} />
