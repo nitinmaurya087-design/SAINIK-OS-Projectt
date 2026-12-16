@@ -5,8 +5,18 @@ import App from "./App";
 import "./index.css";
 
 if (typeof window !== "undefined" && "serviceWorker" in navigator) {
-  registerSW({
+  let refreshing = false;
+  navigator.serviceWorker.addEventListener("controllerchange", () => {
+    if (refreshing || !navigator.onLine) return;
+    refreshing = true;
+    window.location.reload();
+  });
+
+  const updateSW = registerSW({
     immediate: true,
+    onNeedRefresh() {
+      void updateSW(true);
+    },
     onRegisterError(error) {
       console.error("Service Worker registration failed:", error);
     },

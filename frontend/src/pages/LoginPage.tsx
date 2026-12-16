@@ -86,10 +86,13 @@ export const LoginPage: React.FC = () => {
           <div className="mb-4 flex h-14 w-14 items-center justify-center rounded-lg border border-[#79845A]/30 bg-[#79845A]/15 text-[#79845A]">
             <Shield className="h-7 w-7" />
           </div>
-          <h1 className="text-2xl font-bold tracking-wide text-[#E7EBDD]">
-            SAINIK OS
+          <p className="font-mono-tech mb-1 text-[10px] uppercase tracking-[0.22em] text-[#79845A]">
+            SAINIK OS · RESTRICTED PORTAL
+          </p>
+          <h1 className="font-display text-2xl font-bold tracking-wide text-[#E7EBDD]">
+            Commander Secure Login
           </h1>
-          <p className="mt-1 text-sm text-[#A7B09F]">
+          <p className="mt-1 text-xs text-[#A7B09F]">
             Tactical Asset &amp; Command Management Platform
           </p>
         </div>

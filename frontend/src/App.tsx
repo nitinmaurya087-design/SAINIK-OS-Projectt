@@ -1,6 +1,6 @@
 import React from "react";
 import { BrowserRouter, Navigate, Route, Routes } from "react-router-dom";
-import { AuthProvider, useAuth } from "./context/AuthContext";
+import { AuthProvider } from "./context/AuthContext";
 import { NotificationProvider } from "./context/NotificationContext";
 import { Layout } from "./components/Layout";
 import { ErrorBoundary } from "./components/ErrorBoundary";
@@ -28,23 +28,6 @@ import { MediaPage } from "./pages/public/MediaPage";
 import { AboutPage } from "./pages/public/AboutPage";
 import { ContactPage } from "./pages/public/ContactPage";
 
-const RootEntry: React.FC = () => {
-  const { token, user, loading } = useAuth();
-  if (loading) {
-    return (
-      <div className="flex min-h-screen items-center justify-center bg-[#080A09] text-[#A7B09F]">
-        <span className="font-mono-tech text-xs uppercase tracking-widest">
-          Initializing Command Boundary...
-        </span>
-      </div>
-    );
-  }
-  if (token && user) {
-    return <Navigate to={user.role === "commander" ? "/dashboard" : "/field"} replace />;
-  }
-  return <HomePage />;
-};
-
 export const App: React.FC = () => {
   return (
     <ErrorBoundary>
@@ -53,7 +36,7 @@ export const App: React.FC = () => {
           <NotificationProvider>
             <Routes>
               {/* Public Multi-Page Presentation Website */}
-              <Route path="/" element={<RootEntry />} />
+              <Route path="/" element={<HomePage />} />
               <Route path="/showcase" element={<HomePage />} />
               <Route path="/platform" element={<PlatformPage />} />
               <Route path="/geospatial" element={<GeospatialPage />} />
