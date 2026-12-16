@@ -15,6 +15,7 @@ import {
   WifiOff,
   Wrench,
 } from "lucide-react";
+import jsQR from "jsqr";
 import { assetsApi, enterpriseApi, extractErrorMessage, intelligenceApi } from "../api/client";
 import { db } from "../db/database";
 import { compressImageFile, dataUrlToBlob } from "../utils/imageCompress";
@@ -93,11 +94,15 @@ export const FieldReportPage: React.FC = () => {
   const [qrInput, setQrInput] = useState("");
   const [scannerOpen, setScannerOpen] = useState(false);
   const [scannerFacing, setScannerFacing] = useState<"environment" | "user">("environment");
+  const [availableCameras, setAvailableCameras] = useState<MediaDeviceInfo[]>([]);
+  const [selectedCameraId, setSelectedCameraId] = useState<string>("");
+  const [scannerEngine, setScannerEngine] = useState<"BarcodeDetector" | "jsQR" | null>(null);
   const [scannerError, setScannerError] = useState<string | null>(null);
   const videoRef = useRef<HTMLVideoElement | null>(null);
+  const canvasRef = useRef<HTMLCanvasElement | null>(null);
   const streamRef = useRef<MediaStream | null>(null);
   const scanTimerRef = useRef<number | null>(null);
-  const lastScannedRef = useRef<string>("");
+  const lastScannedRef = useRef<{ value: string; at: number }>({ value: "", at: 0 });
 
   // Optional voice-to-text state (Web Speech API)
   const [voiceLang, setVoiceLang] = useState<"en-IN" | "hi-IN">("en-IN");
@@ -173,15 +178,35 @@ export const FieldReportPage: React.FC = () => {
   const applyDecodedQr = useCallback(
     (raw: string): boolean => {
       const trimmed = raw.trim();
-      if (!trimmed) return false;
+      if (!trimmed) {
+        pushToast({
+          title: "Invalid QR Payload",
+          message: "Empty QR payload.",
+          variant: "warning",
+        });
+        return false;
+      }
       let code = trimmed;
-      try {
-        const parsed = JSON.parse(trimmed);
-        if (parsed && typeof parsed.code === "string") {
-          code = parsed.code;
+      if (trimmed.startsWith("{") || trimmed.startsWith("[")) {
+        try {
+          const parsed = JSON.parse(trimmed);
+          if (!parsed || typeof parsed !== "object" || typeof parsed.code !== "string" || !parsed.code.trim()) {
+            pushToast({
+              title: "Malformed QR Payload",
+              message: "QR JSON must contain a valid asset 'code' field.",
+              variant: "warning",
+            });
+            return false;
+          }
+          code = parsed.code.trim();
+        } catch {
+          pushToast({
+            title: "Malformed QR Payload",
+            message: "Unable to parse QR JSON payload.",
+            variant: "warning",
+          });
+          return false;
         }
-      } catch {
-        // Plain asset code fallback
       }
       const found = assets.find((a) => a.code.toLowerCase() === code.toLowerCase());
       if (found) {
@@ -208,9 +233,12 @@ export const FieldReportPage: React.FC = () => {
     applyDecodedQr(qrInput);
   };
 
-  const startCameraScanner = async (facing: "environment" | "user" = scannerFacing) => {
+  const startCameraScanner = async (
+    facing: "environment" | "user" = scannerFacing,
+    deviceId?: string
+  ) => {
     setScannerError(null);
-    lastScannedRef.current = "";
+    lastScannedRef.current = { value: "", at: 0 };
     if (typeof navigator === "undefined" || !navigator.mediaDevices?.getUserMedia) {
       setScannerError("Camera API unavailable in this browser. Use manual code or QR paste below.");
       setScannerOpen(true);
@@ -219,41 +247,88 @@ export const FieldReportPage: React.FC = () => {
     try {
       stopCameraScanner();
       setScannerOpen(true);
+      const videoConstraint: MediaTrackConstraints = deviceId
+        ? { deviceId: { exact: deviceId } }
+        : { facingMode: facing };
       const stream = await navigator.mediaDevices.getUserMedia({
-        video: { facingMode: facing },
+        video: videoConstraint,
       });
       streamRef.current = stream;
       if (videoRef.current) {
         videoRef.current.srcObject = stream;
         await videoRef.current.play();
       }
+      if (navigator.mediaDevices.enumerateDevices) {
+        try {
+          const devices = await navigator.mediaDevices.enumerateDevices();
+          const videoDevices = devices.filter((d) => d.kind === "videoinput");
+          setAvailableCameras(videoDevices);
+          if (!deviceId && videoDevices.length > 0) {
+            const activeTrack = stream.getVideoTracks()[0];
+            const activeId = activeTrack?.getSettings?.().deviceId || videoDevices[0].deviceId;
+            setSelectedCameraId(activeId);
+          }
+        } catch {
+          // Device enumeration optional
+        }
+      }
+
       const BD = (window as unknown as {
         BarcodeDetector?: new (opts: { formats: string[] }) => {
           detect: (el: HTMLVideoElement) => Promise<Array<{ rawValue?: string }>>;
         };
       }).BarcodeDetector;
-      if (!BD) {
-        setScannerError("BarcodeDetector unsupported by this browser. Use manual code or QR paste.");
-        return;
-      }
-      const detector = new BD({ formats: ["qr_code"] });
+      const detector = BD ? new BD({ formats: ["qr_code"] }) : null;
+      setScannerEngine(detector ? "BarcodeDetector" : "jsQR");
+
       scanTimerRef.current = window.setInterval(async () => {
-        if (!videoRef.current) return;
-        try {
-          const codes = await detector.detect(videoRef.current);
-          const value = codes[0]?.rawValue || "";
-          if (value && value !== lastScannedRef.current) {
-            lastScannedRef.current = value;
-            if (applyDecodedQr(value)) {
-              stopCameraScanner();
+        const videoEl = videoRef.current;
+        if (!videoEl || videoEl.readyState < 2) return;
+
+        let value = "";
+        if (detector) {
+          try {
+            const codes = await detector.detect(videoEl);
+            value = codes[0]?.rawValue || "";
+          } catch {
+            // Fall through to jsQR canvas decode
+          }
+        }
+        if (!value && videoEl.videoWidth > 0 && videoEl.videoHeight > 0) {
+          const canvas = canvasRef.current || document.createElement("canvas");
+          canvasRef.current = canvas;
+          canvas.width = videoEl.videoWidth;
+          canvas.height = videoEl.videoHeight;
+          const ctx = canvas.getContext("2d", { willReadFrequently: true });
+          if (ctx) {
+            ctx.drawImage(videoEl, 0, 0, canvas.width, canvas.height);
+            const imgData = ctx.getImageData(0, 0, canvas.width, canvas.height);
+            const decoded = jsQR(imgData.data, imgData.width, imgData.height, {
+              inversionAttempts: "dontInvert",
+            });
+            if (decoded?.data) {
+              value = decoded.data;
             }
           }
-        } catch {
-          // Ignore single-frame detection errors
         }
-      }, 450);
-    } catch {
-      setScannerError("Camera permission denied or no camera detected. Use manual code fallback.");
+
+        const now = Date.now();
+        if (
+          value &&
+          (value !== lastScannedRef.current.value || now - lastScannedRef.current.at > 2500)
+        ) {
+          lastScannedRef.current = { value, at: now };
+          if (applyDecodedQr(value)) {
+            stopCameraScanner();
+          }
+        }
+      }, 350);
+    } catch (err) {
+      const msg =
+        err instanceof DOMException && err.name === "NotAllowedError"
+          ? "Camera permission denied. Allow camera access or use manual QR paste."
+          : "Camera permission denied or no camera detected. Use manual code fallback.";
+      setScannerError(msg);
     }
   };
 
@@ -788,9 +863,29 @@ export const FieldReportPage: React.FC = () => {
           </div>
           {scannerOpen && (
             <div className="mt-2 rounded-lg border border-[#344238] bg-[#101713] p-3">
-              <div className="mb-2 flex items-center justify-between text-xs">
-                <span className="font-medium text-[#79845A]">Live QR Camera Scanner</span>
-                <div className="flex gap-2">
+              <div className="mb-2 flex flex-wrap items-center justify-between gap-2 text-xs">
+                <span className="font-medium text-[#79845A]">
+                  Live QR Camera Scanner {scannerEngine ? `(${scannerEngine})` : ""}
+                </span>
+                <div className="flex flex-wrap items-center gap-2">
+                  {availableCameras.length > 1 && (
+                    <select
+                      aria-label="Select camera"
+                      value={selectedCameraId}
+                      onChange={(e) => {
+                        const nextId = e.target.value;
+                        setSelectedCameraId(nextId);
+                        void startCameraScanner(scannerFacing, nextId);
+                      }}
+                      className="rounded border border-[#344238] bg-[#19231D] px-2 py-0.5 text-[10px] text-[#E7EBDD]"
+                    >
+                      {availableCameras.map((cam, idx) => (
+                        <option key={cam.deviceId || idx} value={cam.deviceId}>
+                          {cam.label || `Camera ${idx + 1}`}
+                        </option>
+                      ))}
+                    </select>
+                  )}
                   <button
                     type="button"
                     onClick={() => {

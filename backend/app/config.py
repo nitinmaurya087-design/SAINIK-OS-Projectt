@@ -20,6 +20,12 @@ class Settings(BaseSettings):
     GEOTWIN_API_URL: str = ""
     GEOTWIN_ML_ENABLED: bool = False
     GEOTWIN_MYSQL_URL: str = ""
+    SMTP_HOST: str = ""
+    SMTP_PORT: int = 587
+    SMTP_USER: str = ""
+    SMTP_PASSWORD: str = ""
+    SMTP_FROM: str = ""
+    CONTACT_NOTIFY_TO: str = ""
 
     class Config:
         env_file = ".env"

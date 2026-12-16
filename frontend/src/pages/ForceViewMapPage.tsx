@@ -202,6 +202,7 @@ export const ForceViewMapPage: React.FC = () => {
   const markersRef = useRef<
     Map<number, { marker: maplibregl.Marker; root: HTMLButtonElement }>
   >(new Map());
+  const gpsMarkerRef = useRef<maplibregl.Marker | null>(null);
 
   useEffect(() => {
     mountedRef.current = true;
@@ -243,6 +244,14 @@ export const ForceViewMapPage: React.FC = () => {
   const [lastUpdated, setLastUpdated] = useState<Date | null>(null);
   const [error, setError] = useState<string | null>(null);
   const [loading, setLoading] = useState(true);
+  const [locating, setLocating] = useState(false);
+  const [gpsFix, setGpsFix] = useState<{
+    lat: number;
+    lon: number;
+    accuracy: number;
+    timestamp: string;
+  } | null>(null);
+  const [gpsError, setGpsError] = useState<string | null>(null);
 
   const [grantsOpen, setGrantsOpen] = useState(false);
   const [grants, setGrants] = useState<VisibilityGrant[]>([]);
@@ -627,37 +636,107 @@ export const ForceViewMapPage: React.FC = () => {
     });
   };
 
+  const clearGpsMarker = () => {
+    gpsMarkerRef.current?.remove();
+    gpsMarkerRef.current = null;
+    setGpsFix(null);
+    setGpsError(null);
+  };
+
   const handleLocateMe = () => {
+    setGpsError(null);
     if (typeof navigator === "undefined" || !("geolocation" in navigator)) {
+      const msg = "Browser geolocation API is not supported on this device.";
+      setGpsError(msg);
       pushToast({
         title: "GPS Unavailable",
-        message: "Browser geolocation API is not supported on this device.",
+        message: msg,
         variant: "warning",
       });
       return;
     }
+    const isLocalHost =
+      typeof window !== "undefined" &&
+      (window.location.hostname === "localhost" || window.location.hostname === "127.0.0.1");
+    if (typeof window !== "undefined" && window.isSecureContext === false && !isLocalHost) {
+      const msg = "Device geolocation requires an HTTPS connection.";
+      setGpsError(msg);
+      pushToast({
+        title: "HTTPS Required for GPS",
+        message: msg,
+        variant: "warning",
+      });
+      return;
+    }
+
+    setLocating(true);
     navigator.geolocation.getCurrentPosition(
       (pos) => {
-        const { latitude, longitude } = pos.coords;
-        mapRef.current?.flyTo({
-          center: [longitude, latitude],
-          zoom: 13.5,
-          essential: true,
-        });
+        if (!mountedRef.current) return;
+        setLocating(false);
+        const { latitude, longitude, accuracy } = pos.coords;
+        const fix = {
+          lat: latitude,
+          lon: longitude,
+          accuracy: Math.round(accuracy || 0),
+          timestamp: new Date(pos.timestamp || Date.now()).toLocaleTimeString(),
+        };
+        setGpsFix(fix);
+        setGpsError(null);
+
+        if (mapRef.current) {
+          gpsMarkerRef.current?.remove();
+          const el = document.createElement("div");
+          el.className = "sainik-gps-marker";
+          el.setAttribute("aria-label", "Your device GPS position");
+          el.style.width = "18px";
+          el.style.height = "18px";
+          el.style.borderRadius = "9999px";
+          el.style.background = "#38bdf8";
+          el.style.border = "3px solid #ffffff";
+          el.style.boxShadow = "0 0 0 6px rgba(56, 189, 248, 0.28)";
+
+          const popup = new maplibregl.Popup({ offset: 14 }).setHTML(
+            `<div style="font-family:monospace;font-size:11px;color:#101713"><strong>Device GPS Fix</strong><br/>Lat: ${latitude.toFixed(5)}, Lon: ${longitude.toFixed(5)}<br/>Accuracy: ±${fix.accuracy}m · ${fix.timestamp}</div>`
+          );
+
+          gpsMarkerRef.current = new maplibregl.Marker({ element: el })
+            .setLngLat([longitude, latitude])
+            .setPopup(popup)
+            .addTo(mapRef.current);
+
+          mapRef.current.flyTo({
+            center: [longitude, latitude],
+            zoom: 13.5,
+            essential: true,
+          });
+        }
+
         pushToast({
           title: "Device GPS Fix",
-          message: `Centered at ${latitude.toFixed(4)}, ${longitude.toFixed(4)}`,
-          variant: "info",
+          message: `Centered at ${latitude.toFixed(4)}, ${longitude.toFixed(4)} (±${fix.accuracy}m)`,
+          variant: "success",
         });
       },
       (err) => {
+        if (!mountedRef.current) return;
+        setLocating(false);
+        let msg = err.message || "Location permission denied or unavailable.";
+        if (err.code === 1) {
+          msg = "Location permission denied. Allow location access in browser site settings.";
+        } else if (err.code === 2) {
+          msg = "Device GPS position is currently unavailable.";
+        } else if (err.code === 3) {
+          msg = "GPS fix timed out after 10 seconds. Retry in an open area.";
+        }
+        setGpsError(msg);
         pushToast({
           title: "GPS Permission / Fix Failed",
-          message: err.message || "Location permission denied or unavailable.",
+          message: msg,
           variant: "warning",
         });
       },
-      { enableHighAccuracy: true, timeout: 8000 }
+      { enableHighAccuracy: true, timeout: 10000, maximumAge: 15000 }
     );
   };
 
@@ -1019,11 +1098,12 @@ export const ForceViewMapPage: React.FC = () => {
               <button
                 type="button"
                 onClick={handleLocateMe}
-                className="inline-flex items-center gap-1 rounded border border-[#344238] bg-[#202C24] px-2 py-1 text-[11px] text-[#E7EBDD]"
+                disabled={locating}
+                className="inline-flex items-center gap-1 rounded border border-[#344238] bg-[#202C24] px-2 py-1 text-[11px] text-[#E7EBDD] disabled:opacity-60"
                 title="Center on device GPS (requires browser permission)"
               >
-                <Navigation className="h-3.5 w-3.5 text-[#79845A]" />
-                Locate
+                <Navigation className={`h-3.5 w-3.5 text-[#38bdf8] ${locating ? "animate-pulse" : ""}`} />
+                {locating ? "Locating..." : "Locate"}
               </button>
             </>
           )}
@@ -1084,6 +1164,27 @@ export const ForceViewMapPage: React.FC = () => {
       {!online && (
         <div className="rounded border border-[#D5A441]/50 bg-[#D5A441]/10 px-3 py-1.5 text-xs text-[#D5A441]">
           Offline mode: showing locally cached assets &amp; AOIs. Online OSM/Satellite/Terrain &amp; CesiumJS imagery require network connectivity; 3D Three.js Mesh remains available offline.
+        </div>
+      )}
+
+      {gpsFix && (
+        <div className="flex flex-wrap items-center justify-between gap-2 rounded border border-sky-500/40 bg-sky-500/10 px-3 py-1.5 text-xs text-sky-200">
+          <span>
+            GPS Fix: {gpsFix.lat.toFixed(5)}, {gpsFix.lon.toFixed(5)} (±{gpsFix.accuracy}m · {gpsFix.timestamp})
+          </span>
+          <button
+            type="button"
+            onClick={clearGpsMarker}
+            className="rounded border border-sky-400/40 px-2 py-0.5 text-[10px] hover:bg-sky-400/15"
+          >
+            Clear GPS Pin
+          </button>
+        </div>
+      )}
+
+      {gpsError && (
+        <div className="rounded border border-[#D5A441]/50 bg-[#D5A441]/10 px-3 py-1.5 text-xs text-[#D5A441]">
+          GPS Status: {gpsError}
         </div>
       )}
 

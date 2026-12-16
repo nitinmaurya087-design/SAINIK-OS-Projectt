@@ -129,4 +129,68 @@ describe("FieldReportPage QR & Voice Fallbacks", () => {
     fireEvent.click(screen.getByRole("button", { name: /voice/i }));
     expect(await screen.findByText(/speech recognition unavailable/i)).toBeInTheDocument();
   });
+
+  it("rejects malformed QR JSON payloads and initializes jsQR camera fallback when BarcodeDetector is absent", async () => {
+    const stopMock = vi.fn();
+    const fakeStream = {
+      getTracks: () => [{ stop: stopMock }],
+      getVideoTracks: () => [{ getSettings: () => ({ deviceId: "cam-1" }) }],
+    } as unknown as MediaStream;
+
+    Object.defineProperty(navigator, "mediaDevices", {
+      configurable: true,
+      value: {
+        getUserMedia: vi.fn().mockResolvedValue(fakeStream),
+        enumerateDevices: vi.fn().mockResolvedValue([
+          { kind: "videoinput", deviceId: "cam-1", label: "Rear Camera" },
+          { kind: "videoinput", deviceId: "cam-2", label: "Front Camera" },
+        ]),
+      },
+    });
+    vi.spyOn(HTMLMediaElement.prototype, "play").mockResolvedValue(undefined);
+
+    render(
+      <MemoryRouter>
+        <FieldReportPage />
+      </MemoryRouter>
+    );
+
+    await screen.findByRole("option", { name: /SNK-04/i });
+    const qrInput = screen.getByLabelText(/asset qr or code lookup/i);
+
+    fireEvent.change(qrInput, { target: { value: "{broken-json" } });
+    fireEvent.click(screen.getByRole("button", { name: /^select$/i }));
+    expect(pushToast).toHaveBeenCalledWith(
+      expect.objectContaining({ title: "Malformed QR Payload", variant: "warning" })
+    );
+
+    // Clicking Scan QR without BarcodeDetector activates jsQR scanner + camera selector
+    fireEvent.click(screen.getByRole("button", { name: /scan qr/i }));
+    expect(await screen.findByText(/live qr camera scanner \(jsqr\)/i)).toBeInTheDocument();
+    expect(await screen.findByLabelText(/select camera/i)).toBeInTheDocument();
+
+    fireEvent.click(screen.getByRole("button", { name: /^close$/i }));
+    expect(stopMock).toHaveBeenCalled();
+  });
+
+  it("handles camera permission denial gracefully", async () => {
+    Object.defineProperty(navigator, "mediaDevices", {
+      configurable: true,
+      value: {
+        getUserMedia: vi
+          .fn()
+          .mockRejectedValue(new DOMException("Permission denied", "NotAllowedError")),
+      },
+    });
+
+    render(
+      <MemoryRouter>
+        <FieldReportPage />
+      </MemoryRouter>
+    );
+
+    await screen.findByRole("option", { name: /SNK-01/i });
+    fireEvent.click(screen.getByRole("button", { name: /scan qr/i }));
+    expect(await screen.findByText(/camera permission denied/i)).toBeInTheDocument();
+  });
 });

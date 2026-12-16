@@ -1,6 +1,6 @@
 from collections import defaultdict, deque
 from contextlib import asynccontextmanager
-from datetime import datetime, timezone
+from datetime import datetime, timedelta, timezone
 import json
 import logging
 from pathlib import Path
@@ -693,13 +693,47 @@ class PublicContactIn(BaseModel):
     message: str = PydanticField(..., min_length=10, max_length=2000)
 
 
+def _send_contact_notification_email(row: ContactRequest) -> tuple[bool, bool]:
+    """Attempt provider-backed SMTP notification only when explicitly configured."""
+    configured = bool(settings.SMTP_HOST.strip() and settings.CONTACT_NOTIFY_TO.strip())
+    if not configured:
+        return False, False
+    import smtplib
+    from email.message import EmailMessage
+
+    msg = EmailMessage()
+    msg["Subject"] = f"[SAINIK OS] Contact Request {row.reference_id}"
+    msg["From"] = settings.SMTP_FROM.strip() or settings.SMTP_USER.strip() or "noreply@sainik-os.local"
+    msg["To"] = settings.CONTACT_NOTIFY_TO.strip()
+    msg.set_content(
+        f"Reference: {row.reference_id}\n"
+        f"Name: {row.full_name}\n"
+        f"Email: {row.email}\n"
+        f"Organization: {row.organization}\n"
+        f"Scope: {row.mission_scope}\n\n"
+        f"Message:\n{row.message}\n"
+    )
+    try:
+        with smtplib.SMTP(settings.SMTP_HOST.strip(), settings.SMTP_PORT, timeout=8) as smtp:
+            smtp.starttls()
+            if settings.SMTP_USER.strip() and settings.SMTP_PASSWORD:
+                smtp.login(settings.SMTP_USER.strip(), settings.SMTP_PASSWORD)
+            smtp.send_message(msg)
+        return True, True
+    except Exception as exc:
+        logger.warning("Contact notification email failed: %s", type(exc).__name__)
+        return True, False
+
+
 @app.post("/public/contact", status_code=status.HTTP_201_CREATED)
 def submit_public_contact(
     payload: PublicContactIn,
     request: Request,
     db: Session = Depends(get_db),
 ):
-    if "@" not in payload.email or "." not in payload.email.split("@")[-1]:
+    clean_email = payload.email.strip()
+    clean_message = payload.message.strip()
+    if "@" not in clean_email or "." not in clean_email.split("@")[-1]:
         raise HTTPException(status_code=status.HTTP_422_UNPROCESSABLE_ENTITY, detail="Invalid email address")
 
     client_ip = request.client.host if request.client else "unknown"
@@ -714,24 +748,54 @@ def submit_public_contact(
         )
     bucket.append(now_ts)
 
+    # Duplicate-submission protection within a 10-minute window
+    cutoff = datetime.now(timezone.utc) - timedelta(minutes=10)
+    existing = (
+        db.query(ContactRequest)
+        .filter(
+            ContactRequest.email == clean_email,
+            ContactRequest.message == clean_message,
+            ContactRequest.created_at >= cutoff,
+        )
+        .order_by(ContactRequest.created_at.desc())
+        .first()
+    )
+    if existing:
+        configured = bool(settings.SMTP_HOST.strip() and settings.CONTACT_NOTIFY_TO.strip())
+        return {
+            "reference_id": existing.reference_id,
+            "persisted": True,
+            "duplicate": True,
+            "email_delivery_configured": configured,
+            "email_sent": False,
+            "message": f"Duplicate request detected; existing reference {existing.reference_id} retained.",
+        }
+
     import uuid
     ref_id = f"SNK-REQ-{uuid.uuid4().hex[:8].upper()}"
     row = ContactRequest(
         reference_id=ref_id,
         full_name=payload.full_name.strip(),
-        email=payload.email.strip(),
+        email=clean_email,
         organization=payload.organization.strip(),
         mission_scope=payload.mission_scope.strip() or "Command & Control Evaluation",
-        message=payload.message.strip(),
+        message=clean_message,
         ip_address=client_ip,
     )
     db.add(row)
     db.commit()
+    email_configured, email_sent = _send_contact_notification_email(row)
     return {
         "reference_id": ref_id,
         "persisted": True,
-        "email_delivery_configured": False,
-        "message": "Evaluation request saved to Command Operations database. Outbound email delivery is not configured in this environment.",
+        "duplicate": False,
+        "email_delivery_configured": email_configured,
+        "email_sent": email_sent,
+        "message": (
+            "Evaluation request saved and notification dispatched."
+            if email_sent
+            else "Evaluation request saved to Command Operations database. Outbound email delivery is not configured in this environment."
+        ),
     }
 
 
