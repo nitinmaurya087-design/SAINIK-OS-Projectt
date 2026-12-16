@@ -7,6 +7,7 @@ import {
   Clock,
   Mic,
   MicOff,
+  Pencil,
   QrCode,
   RefreshCw,
   Send,
@@ -25,6 +26,7 @@ import {
   createFaultOfflineFirst,
   getCachedAssets,
   listLocalFaults,
+  updateLocalFaultOffline,
 } from "../db/faultRepository";
 import { listAllOutboxOperations } from "../db/outboxRepository";
 import type { LocalFault, LocalSyncStatus, OutboxOperation } from "../db/schema";
@@ -82,6 +84,10 @@ export const FieldReportPage: React.FC = () => {
   const [outboxByLocalId, setOutboxByLocalId] = useState<
     Record<string, OutboxOperation>
   >({});
+  const [editingLocalId, setEditingLocalId] = useState<string | null>(null);
+  const [editTitle, setEditTitle] = useState("");
+  const [editDescription, setEditDescription] = useState("");
+  const [editSeverity, setEditSeverity] = useState<FaultSeverity>("medium");
 
   // Optional QR code manual/paste lookup + live camera scanner
   const [qrInput, setQrInput] = useState("");
@@ -503,10 +509,10 @@ export const FieldReportPage: React.FC = () => {
       if (!effectiveOnline) {
         setStatusNotice({
           variant: "offline",
-          text: `Saved locally (PENDING) for ${fault.asset_code || `Asset #${fault.asset_id}`}. Offline mode active — report will sync automatically when connectivity returns.`,
+          text: `Saved Offline — Pending Sync (Saved locally (PENDING)) for ${fault.asset_code || `Asset #${fault.asset_id}`}. Queued in IndexedDB and will sync automatically when connectivity returns.`,
         });
         pushToast({
-          title: "Saved Locally (Offline)",
+          title: "Saved Offline — Pending Sync",
           message: `${fault.title} queued in IndexedDB outbox.`,
           variant: "warning",
         });
@@ -1034,7 +1040,7 @@ export const FieldReportPage: React.FC = () => {
           <Send className="h-4 w-4" />
           {submitting
             ? "Saving Locally..."
-            : online
+            : effectiveOnline
             ? "Submit & Sync Fault Report"
             : "Save Fault Report Offline"}
         </button>
@@ -1091,8 +1097,98 @@ export const FieldReportPage: React.FC = () => {
                       >
                         {lf.sync_status}
                       </span>
+                      {lf.sync_status === "PENDING" && (
+                        <span className="text-[11px] font-medium text-[#D5A441]">
+                          Saved Offline — Pending Sync
+                        </span>
+                      )}
                     </div>
                   </div>
+
+                  {editingLocalId === lf.local_id ? (
+                    <div className="mt-3 space-y-2 rounded-lg border border-[#344238] bg-[#202C24] p-3">
+                      <input
+                        type="text"
+                        value={editTitle}
+                        onChange={(e) => setEditTitle(e.target.value)}
+                        placeholder="Fault title"
+                        className="w-full rounded border border-[#344238] bg-[#101713] px-2.5 py-1.5 text-xs text-[#E7EBDD]"
+                      />
+                      <textarea
+                        rows={2}
+                        value={editDescription}
+                        onChange={(e) => setEditDescription(e.target.value)}
+                        placeholder="Fault description"
+                        className="w-full rounded border border-[#344238] bg-[#101713] px-2.5 py-1.5 text-xs text-[#E7EBDD]"
+                      />
+                      <div className="flex flex-wrap items-center justify-between gap-2">
+                        <select
+                          value={editSeverity}
+                          onChange={(e) => setEditSeverity(e.target.value as FaultSeverity)}
+                          className="rounded border border-[#344238] bg-[#101713] px-2.5 py-1 text-xs text-[#E7EBDD]"
+                        >
+                          {SEVERITIES.map((s) => (
+                            <option key={s.value} value={s.value}>
+                              {s.label}
+                            </option>
+                          ))}
+                        </select>
+                        <div className="flex gap-2">
+                          <button
+                            type="button"
+                            onClick={async () => {
+                              if (!editTitle.trim() || !editDescription.trim()) return;
+                              await updateLocalFaultOffline(lf.local_id, {
+                                title: editTitle,
+                                description: editDescription,
+                                severity: editSeverity,
+                              });
+                              setEditingLocalId(null);
+                              await loadLocalHistory();
+                              pushToast({
+                                title: "Offline Report Updated",
+                                message: "Updated local fault in IndexedDB.",
+                                variant: "success",
+                              });
+                            }}
+                            className="rounded bg-[#79845A] px-3 py-1 text-xs font-semibold text-[#101713]"
+                          >
+                            Save Changes
+                          </button>
+                          <button
+                            type="button"
+                            onClick={() => setEditingLocalId(null)}
+                            className="rounded border border-[#344238] px-3 py-1 text-xs text-[#A7B09F]"
+                          >
+                            Cancel
+                          </button>
+                        </div>
+                      </div>
+                    </div>
+                  ) : (
+                    lf.description && (
+                      <p className="mt-2 text-xs text-[#A7B09F]">{lf.description}</p>
+                    )
+                  )}
+
+                  {(lf.sync_status === "PENDING" || lf.sync_status === "FAILED") &&
+                    editingLocalId !== lf.local_id && (
+                      <div className="mt-2 flex flex-wrap gap-2">
+                        <button
+                          type="button"
+                          onClick={() => {
+                            setEditingLocalId(lf.local_id);
+                            setEditTitle(lf.title);
+                            setEditDescription(lf.description);
+                            setEditSeverity(lf.severity);
+                          }}
+                          className="inline-flex items-center gap-1 rounded border border-[#344238] bg-[#202C24] px-2.5 py-1 text-[11px] font-medium text-[#A7B09F] hover:text-[#E7EBDD]"
+                        >
+                          <Pencil className="h-3 w-3" />
+                          Edit Unsynced Report
+                        </button>
+                      </div>
+                    )}
 
                   {lf.last_sync_error && (
                     <p className="mt-2 text-xs text-[#C65B50]">

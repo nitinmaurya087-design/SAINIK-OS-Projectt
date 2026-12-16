@@ -20,8 +20,11 @@ import {
   type AssetRiskResult,
 } from "../api/client";
 import { StatusBadge } from "../components/StatusBadge";
+import { OfflineBanner } from "../components/OfflineBanner";
 import { useAuth } from "../context/AuthContext";
 import { useNotifications } from "../context/NotificationContext";
+import { cacheAssetsLocally, getCachedAssets } from "../db/faultRepository";
+import { getModuleCache, isOfflineOrNetworkError, setModuleCache } from "../db/pageCache";
 import type { Asset, AssetFormPayload, AssetStatus } from "../types";
 
 const ASSET_TYPES = [
@@ -47,12 +50,13 @@ const EMPTY_FORM: AssetFormPayload = {
 
 export const AssetsPage: React.FC = () => {
   const { user } = useAuth();
-  const { pushToast } = useNotifications();
+  const { online = true, pushToast } = useNotifications();
   const isCommander = user?.role === "commander";
 
   const [assets, setAssets] = useState<Asset[]>([]);
   const [loading, setLoading] = useState(true);
   const [error, setError] = useState<string | null>(null);
+  const [cachedAt, setCachedAt] = useState<string | null>(null);
 
   const [search, setSearch] = useState("");
   const [typeFilter, setTypeFilter] = useState("all");
@@ -112,6 +116,17 @@ export const AssetsPage: React.FC = () => {
   };
 
   const fetchAssets = useCallback(async () => {
+    if (!online) {
+      const cached = await getModuleCache<Asset[]>("assets");
+      const fallback = cached?.data ?? (await getCachedAssets());
+      if (fallback.length > 0) {
+        setAssets(fallback);
+        setCachedAt(cached?.cachedAt ?? null);
+      }
+      setError(null);
+      setLoading(false);
+      return;
+    }
     try {
       const data = await assetsApi.list({
         search: search.trim() || undefined,
@@ -120,15 +135,30 @@ export const AssetsPage: React.FC = () => {
       });
       setAssets(data);
       setError(null);
+      setCachedAt(null);
+      if (!search.trim() && typeFilter === "all" && statusFilter === "all") {
+        void cacheAssetsLocally(data);
+        void setModuleCache("assets", data);
+      }
       setSelectedAsset((prev) =>
         prev ? data.find((a) => a.id === prev.id) ?? null : null
       );
     } catch (err) {
-      setError(extractErrorMessage(err, "Failed to load assets"));
+      if (isOfflineOrNetworkError(err)) {
+        const cached = await getModuleCache<Asset[]>("assets");
+        const fallback = cached?.data ?? (await getCachedAssets());
+        if (fallback.length > 0) {
+          setAssets(fallback);
+          setCachedAt(cached?.cachedAt ?? null);
+        }
+        setError(null);
+      } else {
+        setError(extractErrorMessage(err, "Failed to load assets"));
+      }
     } finally {
       setLoading(false);
     }
-  }, [search, typeFilter, statusFilter]);
+  }, [online, search, typeFilter, statusFilter]);
 
   useEffect(() => {
     const timer = window.setTimeout(fetchAssets, 180);
@@ -222,6 +252,12 @@ export const AssetsPage: React.FC = () => {
 
   return (
     <div className="space-y-6">
+      <OfflineBanner
+        online={online}
+        cachedAt={cachedAt}
+        hasCachedData={assets.length > 0}
+        moduleName="Asset Management"
+      />
       <div className="flex flex-col gap-3 sm:flex-row sm:items-center sm:justify-between">
         <div>
           <h1 className="text-xl font-semibold text-[#E7EBDD] sm:text-2xl">
@@ -235,8 +271,9 @@ export const AssetsPage: React.FC = () => {
         {isCommander ? (
           <button
             type="button"
+            disabled={!online}
             onClick={openCreateModal}
-            className="inline-flex items-center justify-center gap-2 rounded-lg bg-[#79845A] px-4 py-2 text-sm font-semibold text-[#101713] transition hover:bg-[#D6BA82]"
+            className="inline-flex items-center justify-center gap-2 rounded-lg bg-[#79845A] px-4 py-2 text-sm font-semibold text-[#101713] transition hover:bg-[#D6BA82] disabled:cursor-not-allowed disabled:opacity-50"
           >
             <Plus className="h-4 w-4" />
             Add Asset

@@ -29,7 +29,9 @@ import {
 } from "../api/client";
 import type { DashboardSummary } from "../types";
 import { StatusBadge } from "../components/StatusBadge";
+import { OfflineBanner } from "../components/OfflineBanner";
 import { useNotifications } from "../context/NotificationContext";
+import { getModuleCache, isOfflineOrNetworkError, setModuleCache } from "../db/pageCache";
 
 const STATUS_COLORS: Record<string, string> = {
   operational: "#526B45",
@@ -38,29 +40,55 @@ const STATUS_COLORS: Record<string, string> = {
 };
 
 export const DashboardPage: React.FC = () => {
-  const { online, syncStats } = useNotifications();
+  const { online = true, syncStats } = useNotifications();
   const [summary, setSummary] = useState<DashboardSummary | null>(null);
   const [topRisky, setTopRisky] = useState<AssetRiskResult[]>([]);
   const [loading, setLoading] = useState(true);
   const [error, setError] = useState<string | null>(null);
   const [lastUpdated, setLastUpdated] = useState<Date | null>(null);
+  const [cachedAt, setCachedAt] = useState<string | null>(null);
 
   const fetchSummary = useCallback(async () => {
+    if (!online) {
+      const cached = await getModuleCache<DashboardSummary>("dashboard");
+      if (cached) {
+        setSummary(cached.data);
+        setCachedAt(cached.cachedAt);
+        setError(null);
+      } else {
+        setError(null);
+      }
+      setLoading(false);
+      return;
+    }
     try {
       const data = await dashboardApi.getSummary();
       setSummary(data);
       setError(null);
+      setCachedAt(null);
       setLastUpdated(new Date());
+      void setModuleCache("dashboard", data);
       intelligenceApi
         .getTopRiskyAssets(5)
         .then(setTopRisky)
         .catch(() => {});
     } catch (err) {
-      setError(extractErrorMessage(err, "Unable to load dashboard telemetry"));
+      if (isOfflineOrNetworkError(err)) {
+        const cached = await getModuleCache<DashboardSummary>("dashboard");
+        if (cached) {
+          setSummary(cached.data);
+          setCachedAt(cached.cachedAt);
+          setError(null);
+          return;
+        }
+        setError(null);
+      } else {
+        setError(extractErrorMessage(err, "Unable to load dashboard telemetry"));
+      }
     } finally {
       setLoading(false);
     }
-  }, []);
+  }, [online]);
 
   useEffect(() => {
     fetchSummary();
@@ -84,7 +112,17 @@ export const DashboardPage: React.FC = () => {
     );
   }
 
-  if (!summary) return null;
+  if (!summary) {
+    return (
+      <OfflineBanner
+        online={online}
+        cachedAt={cachedAt}
+        hasCachedData={false}
+        moduleName="Commander Dashboard"
+        serverActionsDisabled={false}
+      />
+    );
+  }
 
   const kpis = [
     {
@@ -133,6 +171,13 @@ export const DashboardPage: React.FC = () => {
 
   return (
     <div className="space-y-6">
+      <OfflineBanner
+        online={online}
+        cachedAt={cachedAt}
+        hasCachedData={Boolean(summary)}
+        moduleName="Commander Dashboard"
+        serverActionsDisabled={false}
+      />
       <div className="flex flex-col gap-3 sm:flex-row sm:items-center sm:justify-between">
         <div>
           <h1 className="text-xl font-semibold tracking-tight text-[#E7EBDD] sm:text-2xl">

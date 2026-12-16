@@ -25,8 +25,10 @@ import {
   inventoryApi,
   type InventoryForecastResponse,
 } from "../api/client";
+import { OfflineBanner } from "../components/OfflineBanner";
 import { useAuth } from "../context/AuthContext";
 import { useNotifications } from "../context/NotificationContext";
+import { getModuleCache, isOfflineOrNetworkError, setModuleCache } from "../db/pageCache";
 import type {
   InventoryFormPayload,
   InventoryItem,
@@ -52,13 +54,14 @@ const EMPTY_FORM: InventoryFormPayload = {
 
 export const InventoryPage: React.FC = () => {
   const { user } = useAuth();
-  const { pushToast } = useNotifications();
+  const { online = true, pushToast } = useNotifications();
   const isCommander = user?.role === "commander";
 
   const [items, setItems] = useState<InventoryItem[]>([]);
   const [movements, setMovements] = useState<StockMovement[]>([]);
   const [loading, setLoading] = useState(true);
   const [error, setError] = useState<string | null>(null);
+  const [cachedAt, setCachedAt] = useState<string | null>(null);
 
   const [search, setSearch] = useState("");
   const [categoryFilter, setCategoryFilter] = useState("all");
@@ -82,6 +85,17 @@ export const InventoryPage: React.FC = () => {
   const [actionBusy, setActionBusy] = useState(false);
 
   const fetchInventory = useCallback(async () => {
+    if (!online) {
+      const cached = await getModuleCache<{ items: InventoryItem[]; movements: StockMovement[] }>("inventory");
+      if (cached) {
+        setItems(cached.data.items);
+        setMovements(cached.data.movements);
+        setCachedAt(cached.cachedAt);
+      }
+      setError(null);
+      setLoading(false);
+      return;
+    }
     try {
       const [itemData, movData] = await Promise.all([
         inventoryApi.list({
@@ -94,6 +108,10 @@ export const InventoryPage: React.FC = () => {
       ]);
       setItems(itemData);
       setMovements(movData);
+      setCachedAt(null);
+      if (!search.trim() && categoryFilter === "all" && stockFilter === "all" && !spareOnly) {
+        void setModuleCache("inventory", { items: itemData, movements: movData });
+      }
       enterpriseApi.getSparePartsRadar().then(setRadar).catch(() => {});
       intelligenceApi.getInventoryForecast().then(setForecast).catch(() => {});
       setError(null);
@@ -101,11 +119,21 @@ export const InventoryPage: React.FC = () => {
         prev ? itemData.find((i) => i.id === prev.id) ?? null : null
       );
     } catch (err) {
-      setError(extractErrorMessage(err, "Failed to load inventory"));
+      if (isOfflineOrNetworkError(err)) {
+        const cached = await getModuleCache<{ items: InventoryItem[]; movements: StockMovement[] }>("inventory");
+        if (cached) {
+          setItems(cached.data.items);
+          setMovements(cached.data.movements);
+          setCachedAt(cached.cachedAt);
+        }
+        setError(null);
+      } else {
+        setError(extractErrorMessage(err, "Failed to load inventory"));
+      }
     } finally {
       setLoading(false);
     }
-  }, [search, categoryFilter, stockFilter, spareOnly]);
+  }, [online, search, categoryFilter, stockFilter, spareOnly]);
 
   useEffect(() => {
     const t = window.setTimeout(fetchInventory, 180);
@@ -232,6 +260,12 @@ export const InventoryPage: React.FC = () => {
 
   return (
     <div className="space-y-6">
+      <OfflineBanner
+        online={online}
+        cachedAt={cachedAt}
+        hasCachedData={items.length > 0}
+        moduleName="Inventory & Spares"
+      />
       <div className="flex flex-col gap-3 sm:flex-row sm:items-center sm:justify-between">
         <div>
           <h1 className="text-xl font-semibold text-[#E7EBDD] sm:text-2xl">

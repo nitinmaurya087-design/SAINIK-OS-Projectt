@@ -14,12 +14,14 @@ import {
   type AuditLogEntry,
   type ReportSummaryResponse,
 } from "../api/client";
+import { OfflineBanner } from "../components/OfflineBanner";
 import { useAuth } from "../context/AuthContext";
 import { useNotifications } from "../context/NotificationContext";
+import { getModuleCache, isOfflineOrNetworkError, setModuleCache } from "../db/pageCache";
 
 export const ReportsPage: React.FC = () => {
   const { user } = useAuth();
-  const { pushToast } = useNotifications();
+  const { online = true, pushToast } = useNotifications();
   const isCommander = user?.role === "commander";
 
   const [dateFrom, setDateFrom] = useState("");
@@ -29,10 +31,21 @@ export const ReportsPage: React.FC = () => {
   const [loading, setLoading] = useState(true);
   const [downloading, setDownloading] = useState<string | null>(null);
   const [error, setError] = useState<string | null>(null);
+  const [cachedAt, setCachedAt] = useState<string | null>(null);
 
   const loadReports = useCallback(async () => {
     setLoading(true);
     setError(null);
+    if (!online) {
+      const cached = await getModuleCache<{ summary: ReportSummaryResponse; auditLogs: AuditLogEntry[] }>("reports");
+      if (cached) {
+        setSummary(cached.data.summary);
+        setAuditLogs(cached.data.auditLogs);
+        setCachedAt(cached.cachedAt);
+      }
+      setLoading(false);
+      return;
+    }
     try {
       const params: { date_from?: string; date_to?: string } = {};
       if (dateFrom) params.date_from = dateFrom;
@@ -40,18 +53,33 @@ export const ReportsPage: React.FC = () => {
       const data = await reportsApi.getSummary(params);
       setSummary(data);
 
+      let logs: AuditLogEntry[] = [];
       if (isCommander) {
-        const logs = await enterpriseApi.listAuditLogs(25, 0);
+        logs = await enterpriseApi.listAuditLogs(25, 0);
         setAuditLogs(logs);
       } else {
         setAuditLogs([]);
       }
+      setCachedAt(null);
+      if (!dateFrom && !dateTo) {
+        void setModuleCache("reports", { summary: data, auditLogs: logs });
+      }
     } catch (err) {
-      setError(extractErrorMessage(err, "Failed to load reports"));
+      if (isOfflineOrNetworkError(err)) {
+        const cached = await getModuleCache<{ summary: ReportSummaryResponse; auditLogs: AuditLogEntry[] }>("reports");
+        if (cached) {
+          setSummary(cached.data.summary);
+          setAuditLogs(cached.data.auditLogs);
+          setCachedAt(cached.cachedAt);
+        }
+        setError(null);
+      } else {
+        setError(extractErrorMessage(err, "Failed to load reports"));
+      }
     } finally {
       setLoading(false);
     }
-  }, [dateFrom, dateTo, isCommander]);
+  }, [online, dateFrom, dateTo, isCommander]);
 
   useEffect(() => {
     loadReports();
@@ -92,6 +120,12 @@ export const ReportsPage: React.FC = () => {
 
   return (
     <div className="space-y-6">
+      <OfflineBanner
+        online={online}
+        cachedAt={cachedAt}
+        hasCachedData={Boolean(summary)}
+        moduleName="Reports & Exports"
+      />
       <div className="flex flex-col gap-3 sm:flex-row sm:items-center sm:justify-between">
         <div>
           <h1 className="text-2xl font-semibold text-[#E7EBDD]">

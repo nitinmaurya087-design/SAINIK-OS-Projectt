@@ -22,7 +22,13 @@ const AuthContext = createContext<AuthContextValue | undefined>(undefined);
 export const AuthProvider: React.FC<{ children: React.ReactNode }> = ({ children }) => {
   const [user, setUser] = useState<User | null>(() => getStoredUser());
   const [token, setToken] = useState<string | null>(() => getStoredToken());
-  const [loading, setLoading] = useState<boolean>(() => Boolean(getStoredToken()));
+  const [loading, setLoading] = useState<boolean>(() => {
+    const hasToken = Boolean(getStoredToken());
+    const hasUser = Boolean(getStoredUser());
+    // If we already have a cached user + token, render immediately (even offline)
+    // and verify /auth/me in the background when online.
+    return hasToken && !hasUser;
+  });
 
   const logout = useCallback(() => {
     clearStoredSession();
@@ -40,6 +46,10 @@ export const AuthProvider: React.FC<{ children: React.ReactNode }> = ({ children
     let active = true;
     const storedToken = getStoredToken();
     if (!storedToken) {
+      setLoading(false);
+      return;
+    }
+    if (typeof navigator !== "undefined" && navigator.onLine === false) {
       setLoading(false);
       return;
     }

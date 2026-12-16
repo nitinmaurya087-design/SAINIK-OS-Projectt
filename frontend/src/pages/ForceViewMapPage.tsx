@@ -46,8 +46,10 @@ import {
 } from "../api/client";
 import type { MapBaseStyle } from "../components/CesiumGlobeViewer";
 import { StatusBadge } from "../components/StatusBadge";
+import { OfflineBanner } from "../components/OfflineBanner";
 import { useAuth } from "../context/AuthContext";
 import { useNotifications } from "../context/NotificationContext";
+import { isOfflineOrNetworkError } from "../db/pageCache";
 import { db } from "../db/database";
 import type {
   Asset,
@@ -260,7 +262,19 @@ export const ForceViewMapPage: React.FC = () => {
       setLastUpdated(new Date());
     } catch (err) {
       if (mountedRef.current) {
-        setError(extractErrorMessage(err, "Telemetry connection interrupted"));
+        if (isOfflineOrNetworkError(err)) {
+          try {
+            const cachedAssets = await db.syncMeta.get("cached_assets");
+            const cachedAois = await db.syncMeta.get("cached_aois");
+            if (Array.isArray(cachedAssets?.value)) setAssets(cachedAssets.value as Asset[]);
+            if (Array.isArray(cachedAois?.value)) setAois(cachedAois.value as GeoAOI[]);
+          } catch {
+            // Ignore
+          }
+          setError(null);
+        } else {
+          setError(extractErrorMessage(err, "Telemetry connection interrupted"));
+        }
       }
     } finally {
       if (mountedRef.current) {
@@ -667,6 +681,12 @@ export const ForceViewMapPage: React.FC = () => {
 
   return (
     <div className="flex h-[calc(100vh-7.5rem)] flex-col gap-2.5">
+      <OfflineBanner
+        online={online}
+        cachedAt={lastUpdated?.toISOString() ?? null}
+        hasCachedData={assets.length > 0}
+        moduleName="ForceView Live Map (External map tiles & live telemetry require internet)"
+      />
       {/* Command Map Toolbar */}
       <div className="flex flex-col gap-2 rounded border border-[#344238] bg-[#19231D] p-2.5 lg:flex-row lg:items-center lg:justify-between">
         <div className="flex flex-wrap items-center gap-3">

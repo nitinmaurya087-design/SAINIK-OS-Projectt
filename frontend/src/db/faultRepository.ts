@@ -83,6 +83,46 @@ export async function listLocalFaults(): Promise<LocalFault[]> {
   return db.faults.orderBy("created_at").reverse().toArray();
 }
 
+export async function updateLocalFaultOffline(
+  local_id: string,
+  updates: {
+    title: string;
+    description: string;
+    severity: FaultSeverity;
+  }
+): Promise<boolean> {
+  const now = new Date().toISOString();
+  let updated = false;
+  await db.transaction("rw", db.faults, db.outbox, async () => {
+    const fault = await db.faults.get(local_id);
+    if (!fault || (fault.sync_status !== "PENDING" && fault.sync_status !== "FAILED")) {
+      return;
+    }
+    const trimmedTitle = updates.title.trim();
+    const trimmedDesc = updates.description.trim();
+    await db.faults.update(local_id, {
+      title: trimmedTitle,
+      description: trimmedDesc,
+      severity: updates.severity,
+      updated_at: now,
+    });
+    const op = await db.outbox.where("local_id").equals(local_id).first();
+    if (op && (op.status === "PENDING" || op.status === "FAILED")) {
+      await db.outbox.update(op.op_id, {
+        payload: {
+          ...op.payload,
+          title: trimmedTitle,
+          description: trimmedDesc,
+          severity: updates.severity,
+        },
+        updated_at: now,
+      });
+    }
+    updated = true;
+  });
+  return updated;
+}
+
 export async function updateLocalFaultSyncState(
   local_id: string,
   updates: {
