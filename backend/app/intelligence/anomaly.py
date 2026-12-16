@@ -4,7 +4,7 @@ from sklearn.ensemble import IsolationForest
 from sqlalchemy.orm import Session
 
 from app.audit_service import append_audit_log
-from app.intelligence.predictive import _derive_asset_features
+from app.intelligence.predictive import derive_features_batch
 from app.models import Asset, User
 
 
@@ -18,11 +18,10 @@ def detect_telemetry_anomalies(
     if not assets:
         return {"total_assets": 0, "anomaly_count": 0, "anomalies": [], "is_synthetic_demo": True}
 
+    features_by_id = derive_features_batch(db, assets)
     rows = []
-    feats_list = []
     for a in assets:
-        f = _derive_asset_features(db, a)
-        feats_list.append(f)
+        f = features_by_id[a.id]
         rows.append([a.speed_kmh, f["temperature"], f["load"], f["faults_last_90d"], f["days_since_service"]])
 
     X = np.array(rows, dtype=float)

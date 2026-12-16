@@ -28,7 +28,7 @@ from app.routers_enterprise import router as enterprise_router
 from app.routers_gis import router as gis_router
 from app.routers_reports import router as reports_router
 from app.intelligence.router import router as intelligence_router
-from app.intelligence.predictive import load_risk_model
+from app.intelligence.predictive import invalidate_risk_cache
 from app.intelligence.totp import verify_totp_code
 from app.schemas import (
     AssetCreate,
@@ -62,7 +62,6 @@ from app.sync_service import (
 @asynccontextmanager
 async def lifespan(app: FastAPI):
     ensure_schema_upgrades()
-    load_risk_model()
     db = SessionLocal()
     try:
         seed_database(db)
@@ -156,6 +155,11 @@ def health_check(db: Session = Depends(get_db)):
 def login(payload: LoginRequest, request: Request, db: Session = Depends(get_db)):
     client_ip = request.client.host if request.client else "unknown"
     now_ts = time.time()
+    # Periodically prune stale IP buckets to prevent unbounded memory growth
+    if len(_login_attempts) > 512:
+        stale_ips = [ip for ip, dq in _login_attempts.items() if not dq or now_ts - dq[-1] > 60]
+        for ip in stale_ips:
+            del _login_attempts[ip]
     bucket = _login_attempts[client_ip]
     while bucket and now_ts - bucket[0] > 60:
         bucket.popleft()
@@ -372,6 +376,7 @@ def create_asset(
     db.add(asset)
     db.commit()
     db.refresh(asset)
+    invalidate_risk_cache()
     return asset
 
 
@@ -400,6 +405,7 @@ def update_asset(
     record_sync_change(db, "asset", asset.id, "UPDATE_ASSET", asset.version, asset_to_dict(asset), now)
     db.commit()
     db.refresh(asset)
+    invalidate_risk_cache()
     return asset
 
 
@@ -413,6 +419,8 @@ def update_asset_position(
     asset = db.query(Asset).filter(Asset.id == asset_id).first()
     if not asset:
         raise HTTPException(status_code=status.HTTP_404_NOT_FOUND, detail="Asset not found")
+    if current_user.role != "commander" and settings.PRIVACY_STRICT_UNIT_SCOPE and asset.unit_name != current_user.unit_name:
+        raise HTTPException(status_code=status.HTTP_403_FORBIDDEN, detail="Unit-scoped privacy restricts updating this asset")
     asset.latitude = payload.latitude
     asset.longitude = payload.longitude
     if payload.heading is not None:
@@ -436,6 +444,7 @@ def delete_asset(
         raise HTTPException(status_code=status.HTTP_404_NOT_FOUND, detail="Asset not found")
     db.delete(asset)
     db.commit()
+    invalidate_risk_cache()
 
 
 @app.get("/faults", response_model=list[FaultOut])
@@ -520,11 +529,12 @@ def create_fault(
         asset.version += 1
         asset.last_updated = now
         record_sync_change(db, "asset", asset.id, "UPDATE_ASSET", asset.version, asset_to_dict(asset), now)
-    db.commit()
-    db.refresh(fault)
+    db.flush()
     fault = db.query(Fault).options(joinedload(Fault.asset)).filter(Fault.id == fault.id).first()
     record_sync_change(db, "fault", fault.id, "CREATE_FAULT", 1, fault_to_dict(fault), now)
     db.commit()
+    db.refresh(fault)
+    invalidate_risk_cache()
     return _fault_to_out(fault)
 
 
@@ -544,7 +554,7 @@ def update_fault(
         setattr(fault, k, v)
     now = datetime.now(timezone.utc)
     fault.updated_at = now
-    db.commit()
+    db.flush()
 
     if payload.status == "resolved" and fault.asset and fault.asset.status == "faulty":
         remaining_open = (
@@ -569,11 +579,11 @@ def update_fault(
                 asset_to_dict(fault.asset),
                 now,
             )
-            db.commit()
 
-    db.refresh(fault)
     record_sync_change(db, "fault", fault.id, "UPDATE_FAULT", 1, fault_to_dict(fault), now)
     db.commit()
+    db.refresh(fault)
+    invalidate_risk_cache()
     return _fault_to_out(fault)
 
 
@@ -637,6 +647,7 @@ def sync_push(
         )
         for op in payload.operations
     ]
+    invalidate_risk_cache()
     return SyncPushResponse(results=results)
 
 
