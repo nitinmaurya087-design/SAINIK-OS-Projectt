@@ -84,3 +84,59 @@ def test_jwt_validation_malformed_expired_and_role_escalation(client):
     for path in ["/security/overview", "/audit/logs", "/public/contact"]:
         r = client.get(path, headers=technician_headers)
         assert r.status_code == 403
+
+
+def test_contact_notification_smtp_provider_hook(monkeypatch):
+    from app.main import _send_contact_notification_email
+    from app.models import ContactRequest
+
+    row = ContactRequest(
+        reference_id="SNK-REQ-TESTSMTP",
+        full_name="Col. Test",
+        email="col.test@example.test",
+        organization="Test Unit",
+        mission_scope="Evaluation",
+        message="Testing provider-ready SMTP hook.",
+    )
+
+    # Unconfigured by default
+    monkeypatch.setattr(settings, "SMTP_HOST", "")
+    monkeypatch.setattr(settings, "CONTACT_NOTIFY_TO", "")
+    assert _send_contact_notification_email(row) == (False, False)
+
+    # Configured with mock SMTP client
+    sent_messages = []
+
+    class FakeSMTP:
+        def __init__(self, host, port, timeout=8):
+            self.host = host
+            self.port = port
+
+        def __enter__(self):
+            return self
+
+        def __exit__(self, *args):
+            return False
+
+        def starttls(self):
+            pass
+
+        def login(self, user, pwd):
+            pass
+
+        def send_message(self, msg):
+            sent_messages.append(msg)
+
+    import smtplib
+    monkeypatch.setattr(smtplib, "SMTP", FakeSMTP)
+    monkeypatch.setattr(settings, "SMTP_HOST", "smtp.example.test")
+    monkeypatch.setattr(settings, "SMTP_PORT", 587)
+    monkeypatch.setattr(settings, "SMTP_USER", "notifier@example.test")
+    monkeypatch.setattr(settings, "SMTP_PASSWORD", "mock-pass")
+    monkeypatch.setattr(settings, "CONTACT_NOTIFY_TO", "cmd@example.test")
+
+    configured, sent = _send_contact_notification_email(row)
+    assert (configured, sent) == (True, True)
+    assert len(sent_messages) == 1
+    assert "SNK-REQ-TESTSMTP" in sent_messages[0]["Subject"]
+

@@ -201,7 +201,10 @@ def list_fault_photos(
 
 
 @router.get("/uploads/{filename}")
-def get_uploaded_photo(filename: str):
+def get_uploaded_photo(
+    filename: str,
+    current_user: User = Depends(get_current_user),
+):
     # Prevent path traversal strictly
     clean_name = os.path.basename(filename)
     if clean_name != filename or ".." in filename:

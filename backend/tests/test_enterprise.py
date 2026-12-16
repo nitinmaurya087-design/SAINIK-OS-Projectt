@@ -96,10 +96,13 @@ def test_fault_photo_upload_validation_and_traversal_protection(client: TestClie
     photos = client.get("/faults/1/photos", headers=hdr).json()
     assert any(p["filename"] == filename for p in photos)
 
-    dl = client.get(f"/uploads/{filename}")
+    unauth_dl = client.get(f"/uploads/{filename}")
+    assert unauth_dl.status_code == 401
+
+    dl = client.get(f"/uploads/{filename}", headers=hdr)
     assert dl.status_code == 200
 
-    trav = client.get("/uploads/..%2F..%2Fetc%2Fpasswd")
+    trav = client.get("/uploads/..%2F..%2Fetc%2Fpasswd", headers=hdr)
     assert trav.status_code in {400, 404}
 
 
