@@ -248,3 +248,17 @@ class LoginEvent(Base):
     ip_address = Column(String(64), nullable=False, default="unknown")
     detail = Column(String(256), nullable=False, default="")
     created_at = Column(DateTime(timezone=True), default=utcnow, nullable=False)
+
+
+class ContactRequest(Base):
+    __tablename__ = "contact_requests"
+
+    id = Column(Integer, primary_key=True, index=True)
+    reference_id = Column(String(32), unique=True, index=True, nullable=False)
+    full_name = Column(String(128), nullable=False)
+    email = Column(String(128), nullable=False)
+    organization = Column(String(128), nullable=False, default="")
+    mission_scope = Column(String(128), nullable=False, default="Command & Control Evaluation")
+    message = Column(Text, nullable=False)
+    ip_address = Column(String(64), nullable=False, default="unknown")
+    created_at = Column(DateTime(timezone=True), default=utcnow, nullable=False)

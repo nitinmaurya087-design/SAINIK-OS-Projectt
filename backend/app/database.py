@@ -11,17 +11,32 @@ def _normalize_db_url(url: str) -> str:
     return url
 
 _DB_URL = _normalize_db_url(settings.DATABASE_URL)
-connect_args = {"check_same_thread": False} if _DB_URL.startswith("sqlite") else {}
+_IS_SQLITE = _DB_URL.startswith("sqlite")
+connect_args = {"check_same_thread": False} if _IS_SQLITE else {}
 
-engine = create_engine(_DB_URL, connect_args=connect_args, pool_pre_ping=True)
+engine_kwargs = {
+    "connect_args": connect_args,
+    "pool_pre_ping": True,
+}
+if not _IS_SQLITE:
+    engine_kwargs.update(
+        {
+            "pool_size": 5,
+            "max_overflow": 10,
+            "pool_recycle": 300,
+        }
+    )
+
+engine = create_engine(_DB_URL, **engine_kwargs)
 SessionLocal = sessionmaker(autocommit=False, autoflush=False, bind=engine)
 Base = declarative_base()
 
 
 def ensure_schema_upgrades() -> None:
     """Create new tables and apply backward-compatible column upgrades safely."""
-    Base.metadata.create_all(bind=engine)
-    if _DB_URL.startswith("sqlite"):
+    if _IS_SQLITE:
+        Base.metadata.create_all(bind=engine)
+    if _IS_SQLITE:
         with engine.begin() as conn:
             cols = {row[1] for row in conn.execute(text("PRAGMA table_info(assets)")).fetchall()}
             if "version" not in cols:

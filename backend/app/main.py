@@ -9,6 +9,7 @@ from typing import Optional
 
 from fastapi import Depends, FastAPI, HTTPException, Query, Request, status
 from fastapi.middleware.cors import CORSMiddleware
+from pydantic import BaseModel, Field as PydanticField
 from sqlalchemy import or_, text
 from sqlalchemy.orm import Session, joinedload
 
@@ -22,13 +23,13 @@ from app.auth import (
 from app.audit_service import append_audit_log, verify_audit_chain
 from app.config import settings
 from app.database import SessionLocal, ensure_schema_upgrades, get_db
-from app.models import Asset, Fault, InventoryItem, LoginEvent, MaintenanceRecord, SyncChangeLog, User, VisibilityGrant
+from app.models import Asset, ContactRequest, Fault, InventoryItem, LoginEvent, MaintenanceRecord, SyncChangeLog, User, VisibilityGrant
 from app.readiness import calculate_readiness
 from app.routers_enterprise import router as enterprise_router
 from app.routers_gis import router as gis_router
 from app.routers_reports import router as reports_router
 from app.intelligence.router import router as intelligence_router
-from app.intelligence.predictive import load_risk_model
+from app.intelligence.predictive import invalidate_risk_cache
 from app.intelligence.totp import verify_totp_code
 from app.schemas import (
     AssetCreate,
@@ -62,7 +63,6 @@ from app.sync_service import (
 @asynccontextmanager
 async def lifespan(app: FastAPI):
     ensure_schema_upgrades()
-    load_risk_model()
     db = SessionLocal()
     try:
         seed_database(db)
@@ -93,6 +93,7 @@ if not _logger.handlers:
     logging.basicConfig(level=logging.INFO, format="%(message)s")
 
 _login_attempts: dict[str, deque[float]] = defaultdict(deque)
+_contact_attempts: dict[str, deque[float]] = defaultdict(deque)
 
 
 @app.middleware("http")
@@ -103,7 +104,7 @@ async def security_and_logging_middleware(request: Request, call_next):
     response.headers["X-Content-Type-Options"] = "nosniff"
     response.headers["X-Frame-Options"] = "DENY"
     response.headers["Referrer-Policy"] = "strict-origin-when-cross-origin"
-    response.headers["Permissions-Policy"] = "camera=(self), microphone=(self), geolocation=()"
+    response.headers["Permissions-Policy"] = "camera=(self), microphone=(self), geolocation=(self)"
     _logger.info(
         json.dumps(
             {
@@ -156,6 +157,11 @@ def health_check(db: Session = Depends(get_db)):
 def login(payload: LoginRequest, request: Request, db: Session = Depends(get_db)):
     client_ip = request.client.host if request.client else "unknown"
     now_ts = time.time()
+    # Periodically prune stale IP buckets to prevent unbounded memory growth
+    if len(_login_attempts) > 512:
+        stale_ips = [ip for ip, dq in _login_attempts.items() if not dq or now_ts - dq[-1] > 60]
+        for ip in stale_ips:
+            del _login_attempts[ip]
     bucket = _login_attempts[client_ip]
     while bucket and now_ts - bucket[0] > 60:
         bucket.popleft()
@@ -372,6 +378,7 @@ def create_asset(
     db.add(asset)
     db.commit()
     db.refresh(asset)
+    invalidate_risk_cache()
     return asset
 
 
@@ -400,6 +407,7 @@ def update_asset(
     record_sync_change(db, "asset", asset.id, "UPDATE_ASSET", asset.version, asset_to_dict(asset), now)
     db.commit()
     db.refresh(asset)
+    invalidate_risk_cache()
     return asset
 
 
@@ -413,6 +421,8 @@ def update_asset_position(
     asset = db.query(Asset).filter(Asset.id == asset_id).first()
     if not asset:
         raise HTTPException(status_code=status.HTTP_404_NOT_FOUND, detail="Asset not found")
+    if current_user.role != "commander" and settings.PRIVACY_STRICT_UNIT_SCOPE and asset.unit_name != current_user.unit_name:
+        raise HTTPException(status_code=status.HTTP_403_FORBIDDEN, detail="Unit-scoped privacy restricts updating this asset")
     asset.latitude = payload.latitude
     asset.longitude = payload.longitude
     if payload.heading is not None:
@@ -436,6 +446,7 @@ def delete_asset(
         raise HTTPException(status_code=status.HTTP_404_NOT_FOUND, detail="Asset not found")
     db.delete(asset)
     db.commit()
+    invalidate_risk_cache()
 
 
 @app.get("/faults", response_model=list[FaultOut])
@@ -520,11 +531,12 @@ def create_fault(
         asset.version += 1
         asset.last_updated = now
         record_sync_change(db, "asset", asset.id, "UPDATE_ASSET", asset.version, asset_to_dict(asset), now)
-    db.commit()
-    db.refresh(fault)
+    db.flush()
     fault = db.query(Fault).options(joinedload(Fault.asset)).filter(Fault.id == fault.id).first()
     record_sync_change(db, "fault", fault.id, "CREATE_FAULT", 1, fault_to_dict(fault), now)
     db.commit()
+    db.refresh(fault)
+    invalidate_risk_cache()
     return _fault_to_out(fault)
 
 
@@ -544,7 +556,7 @@ def update_fault(
         setattr(fault, k, v)
     now = datetime.now(timezone.utc)
     fault.updated_at = now
-    db.commit()
+    db.flush()
 
     if payload.status == "resolved" and fault.asset and fault.asset.status == "faulty":
         remaining_open = (
@@ -569,11 +581,11 @@ def update_fault(
                 asset_to_dict(fault.asset),
                 now,
             )
-            db.commit()
 
-    db.refresh(fault)
     record_sync_change(db, "fault", fault.id, "UPDATE_FAULT", 1, fault_to_dict(fault), now)
     db.commit()
+    db.refresh(fault)
+    invalidate_risk_cache()
     return _fault_to_out(fault)
 
 
@@ -637,6 +649,7 @@ def sync_push(
         )
         for op in payload.operations
     ]
+    invalidate_risk_cache()
     return SyncPushResponse(results=results)
 
 
@@ -670,3 +683,75 @@ def sync_pull(
     ]
     next_cursor = batch[-1].seq if batch else since
     return SyncPullResponse(changes=changes, next_cursor=next_cursor, has_more=has_more)
+
+
+class PublicContactIn(BaseModel):
+    full_name: str = PydanticField(..., min_length=2, max_length=128)
+    email: str = PydanticField(..., min_length=5, max_length=128)
+    organization: str = PydanticField(default="", max_length=128)
+    mission_scope: str = PydanticField(default="Command & Control Evaluation", max_length=128)
+    message: str = PydanticField(..., min_length=10, max_length=2000)
+
+
+@app.post("/public/contact", status_code=status.HTTP_201_CREATED)
+def submit_public_contact(
+    payload: PublicContactIn,
+    request: Request,
+    db: Session = Depends(get_db),
+):
+    if "@" not in payload.email or "." not in payload.email.split("@")[-1]:
+        raise HTTPException(status_code=status.HTTP_422_UNPROCESSABLE_ENTITY, detail="Invalid email address")
+
+    client_ip = request.client.host if request.client else "unknown"
+    now_ts = time.time()
+    bucket = _contact_attempts[client_ip]
+    while bucket and now_ts - bucket[0] > 300:
+        bucket.popleft()
+    if len(bucket) >= 5:
+        raise HTTPException(
+            status_code=status.HTTP_429_TOO_MANY_REQUESTS,
+            detail="Too many contact requests. Please wait a few minutes before retrying.",
+        )
+    bucket.append(now_ts)
+
+    import uuid
+    ref_id = f"SNK-REQ-{uuid.uuid4().hex[:8].upper()}"
+    row = ContactRequest(
+        reference_id=ref_id,
+        full_name=payload.full_name.strip(),
+        email=payload.email.strip(),
+        organization=payload.organization.strip(),
+        mission_scope=payload.mission_scope.strip() or "Command & Control Evaluation",
+        message=payload.message.strip(),
+        ip_address=client_ip,
+    )
+    db.add(row)
+    db.commit()
+    return {
+        "reference_id": ref_id,
+        "persisted": True,
+        "email_delivery_configured": False,
+        "message": "Evaluation request saved to Command Operations database. Outbound email delivery is not configured in this environment.",
+    }
+
+
+@app.get("/public/contact")
+def list_public_contact_requests(
+    limit: int = Query(default=25, ge=1, le=100),
+    db: Session = Depends(get_db),
+    current_user: User = Depends(require_commander),
+):
+    rows = db.query(ContactRequest).order_by(ContactRequest.created_at.desc()).limit(limit).all()
+    return [
+        {
+            "id": r.id,
+            "reference_id": r.reference_id,
+            "full_name": r.full_name,
+            "email": r.email,
+            "organization": r.organization,
+            "mission_scope": r.mission_scope,
+            "message": r.message,
+            "created_at": r.created_at.isoformat() if r.created_at else None,
+        }
+        for r in rows
+    ]

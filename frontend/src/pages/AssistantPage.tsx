@@ -1,9 +1,12 @@
 import React, { useEffect, useState } from "react";
 import { Bot, BookOpen, Calculator, Send } from "lucide-react";
 import { assetsApi, extractErrorMessage, intelligenceApi } from "../api/client";
+import { OfflineBanner } from "../components/OfflineBanner";
+import { useNotifications } from "../context/NotificationContext";
 import type { Asset } from "../types";
 
 export const AssistantPage: React.FC = () => {
+  const { online = true } = useNotifications();
   const [question, setQuestion] = useState("");
   const [asking, setAsking] = useState(false);
   const [answer, setAnswer] = useState<{
@@ -62,6 +65,11 @@ export const AssistantPage: React.FC = () => {
 
   return (
     <div className="space-y-6">
+      <OfflineBanner
+        online={online}
+        hasCachedData={false}
+        moduleName="Maintenance Assistant & What-If Simulator"
+      />
       <div>
         <h1 className="text-2xl font-semibold text-[#E7EBDD]">
           AI Maintenance Assistant &amp; What-If Simulator

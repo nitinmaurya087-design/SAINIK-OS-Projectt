@@ -34,7 +34,7 @@ export const Layout: React.FC = () => {
   const navItems = [
     ...(isCommander
       ? [
-          { to: "/", label: "Commander Dashboard", icon: LayoutDashboard },
+          { to: "/dashboard", label: "Commander Dashboard", icon: LayoutDashboard },
           { to: "/planner", label: "Readiness Planner", icon: ClipboardCheck },
           { to: "/security", label: "Security & Anomalies", icon: Lock },
         ]
@@ -55,7 +55,7 @@ export const Layout: React.FC = () => {
   };
 
   return (
-    <div className="flex min-h-screen bg-[#101713] text-[#E7EBDD]">
+    <div className="flex min-h-screen bg-[#080A09] text-[#E7EBDD]">
       {/* Mobile backdrop */}
       {sidebarOpen && (
         <div
@@ -66,20 +66,20 @@ export const Layout: React.FC = () => {
 
       {/* Sidebar */}
       <aside
-        className={`fixed inset-y-0 left-0 z-40 flex w-64 flex-col border-r border-[#344238] bg-[#19231D] transition-transform duration-200 lg:static lg:translate-x-0 ${
+        className={`fixed inset-y-0 left-0 z-40 flex w-64 flex-col border-r border-[#232B26] bg-[#0B0E0C] transition-transform duration-200 lg:static lg:translate-x-0 ${
           sidebarOpen ? "translate-x-0" : "-translate-x-full"
         }`}
       >
-        <div className="flex h-16 items-center justify-between border-b border-[#344238] px-5">
+        <div className="flex h-16 items-center justify-between border-b border-[#232B26] px-5">
           <div className="flex items-center gap-2.5">
-            <div className="flex h-9 w-9 items-center justify-center rounded-lg bg-[#79845A]/15 text-[#79845A]">
+            <div className="flex h-9 w-9 items-center justify-center border border-[#79845A]/40 bg-[#151B17] text-[#79845A]">
               <Shield className="h-5 w-5" />
             </div>
             <div>
-              <p className="text-sm font-semibold tracking-wider text-[#E7EBDD]">
+              <p className="font-display text-sm font-bold tracking-[0.12em] text-[#E7EBDD]">
                 SAINIK OS
               </p>
-              <p className="text-[11px] uppercase tracking-widest text-[#A7B09F]">
+              <p className="font-mono-tech text-[10px] uppercase tracking-widest text-[#79845A]">
                 Command Suite
               </p>
             </div>
@@ -101,10 +101,10 @@ export const Layout: React.FC = () => {
               <NavLink
                 key={item.to}
                 to={item.to}
-                end={item.to === "/"}
+                end={item.to === "/dashboard"}
                 onClick={() => setSidebarOpen(false)}
                 className={({ isActive }) =>
-                  `flex items-center gap-3 rounded-lg px-3 py-2.5 text-sm font-medium transition-colors ${
+                  `flex items-center gap-3 px-3 py-2.5 text-sm font-medium transition-colors ${
                     isActive
                       ? "bg-[#79845A]/15 text-[#79845A] border border-[#79845A]/30"
                       : "text-[#A7B09F] hover:bg-white/5 hover:text-[#E7EBDD] border border-transparent"
@@ -135,17 +135,23 @@ export const Layout: React.FC = () => {
           <button
             type="button"
             onClick={handleLogout}
-            className="mt-3 flex w-full items-center justify-center gap-2 rounded-lg border border-[#344238] bg-white/5 px-3 py-2 text-xs font-medium text-[#A7B09F] transition hover:border-[#C65B50]/40 hover:bg-[#C65B50]/10 hover:text-[#C65B50]"
+            className="mt-3 flex w-full items-center justify-center gap-2 border border-[#2B352E] bg-white/5 px-3 py-2 font-mono-tech text-[11px] uppercase tracking-wider text-[#A7B09F] transition hover:border-[#C65B50]/40 hover:bg-[#C65B50]/10 hover:text-[#C65B50]"
           >
             <LogOut className="h-3.5 w-3.5" />
             Sign Out
           </button>
+          <NavLink
+            to="/showcase"
+            className="mt-2 block text-center font-mono-tech text-[10px] uppercase tracking-widest text-[#A7B09F]/70 hover:text-[#E7EBDD]"
+          >
+            View Public Showcase ↗
+          </NavLink>
         </div>
       </aside>
 
       {/* Main Content */}
       <div className="flex min-w-0 flex-1 flex-col">
-        <header className="sticky top-0 z-20 flex h-16 items-center justify-between border-b border-[#344238] bg-[#101713]/90 px-4 backdrop-blur sm:px-6">
+        <header className="sticky top-0 z-20 flex h-16 items-center justify-between border-b border-[#232B26] bg-[#080A09]/90 px-4 backdrop-blur sm:px-6">
           <div className="flex items-center gap-3">
             <button
               type="button"

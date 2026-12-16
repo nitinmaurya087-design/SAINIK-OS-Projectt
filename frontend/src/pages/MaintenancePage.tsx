@@ -8,13 +8,15 @@ import {
   maintenanceApi,
 } from "../api/client";
 import { StatusBadge } from "../components/StatusBadge";
+import { OfflineBanner } from "../components/OfflineBanner";
 import { useAuth } from "../context/AuthContext";
 import { useNotifications } from "../context/NotificationContext";
+import { getModuleCache, isOfflineOrNetworkError, setModuleCache } from "../db/pageCache";
 import type { Asset, Fault, MaintenanceRecord } from "../types";
 
 export const MaintenancePage: React.FC = () => {
   const { user } = useAuth();
-  const { pushToast } = useNotifications();
+  const { online = true, pushToast } = useNotifications();
   const [searchParams] = useSearchParams();
   const isCommander = user?.role === "commander";
 
@@ -23,6 +25,7 @@ export const MaintenancePage: React.FC = () => {
   const [openFaults, setOpenFaults] = useState<Fault[]>([]);
   const [loading, setLoading] = useState(true);
   const [error, setError] = useState<string | null>(null);
+  const [cachedAt, setCachedAt] = useState<string | null>(null);
 
   const [modalOpen, setModalOpen] = useState(false);
   const [assetId, setAssetId] = useState<string>(searchParams.get("asset_id") || "");
@@ -32,6 +35,18 @@ export const MaintenancePage: React.FC = () => {
   const [saving, setSaving] = useState(false);
 
   const fetchData = useCallback(async () => {
+    if (!online) {
+      const cached = await getModuleCache<{ records: MaintenanceRecord[]; assets: Asset[]; openFaults: Fault[] }>("maintenance");
+      if (cached) {
+        setRecords(cached.data.records);
+        setAssets(cached.data.assets);
+        setOpenFaults(cached.data.openFaults);
+        setCachedAt(cached.cachedAt);
+      }
+      setError(null);
+      setLoading(false);
+      return;
+    }
     try {
       const [recs, assetList, faults] = await Promise.all([
         maintenanceApi.list(),
@@ -41,16 +56,29 @@ export const MaintenancePage: React.FC = () => {
       setRecords(recs);
       setAssets(assetList);
       setOpenFaults(faults);
+      setCachedAt(null);
       setError(null);
+      void setModuleCache("maintenance", { records: recs, assets: assetList, openFaults: faults });
       if (!assetId && assetList.length > 0) {
         setAssetId(String(assetList[0].id));
       }
     } catch (err) {
-      setError(extractErrorMessage(err, "Failed to load maintenance records"));
+      if (isOfflineOrNetworkError(err)) {
+        const cached = await getModuleCache<{ records: MaintenanceRecord[]; assets: Asset[]; openFaults: Fault[] }>("maintenance");
+        if (cached) {
+          setRecords(cached.data.records);
+          setAssets(cached.data.assets);
+          setOpenFaults(cached.data.openFaults);
+          setCachedAt(cached.cachedAt);
+        }
+        setError(null);
+      } else {
+        setError(extractErrorMessage(err, "Failed to load maintenance records"));
+      }
     } finally {
       setLoading(false);
     }
-  }, [assetId]);
+  }, [online, assetId]);
 
   useEffect(() => {
     void fetchData();
@@ -116,6 +144,12 @@ export const MaintenancePage: React.FC = () => {
 
   return (
     <div className="space-y-6">
+      <OfflineBanner
+        online={online}
+        cachedAt={cachedAt}
+        hasCachedData={records.length > 0}
+        moduleName="Maintenance Ops"
+      />
       <div className="flex flex-col gap-3 sm:flex-row sm:items-center sm:justify-between">
         <div>
           <h1 className="text-xl font-semibold text-[#E7EBDD] sm:text-2xl">

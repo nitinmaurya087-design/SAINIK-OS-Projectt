@@ -145,6 +145,24 @@ export const authApi = {
   },
 };
 
+export const publicApi = {
+  async submitContact(payload: {
+    full_name: string;
+    email: string;
+    organization: string;
+    mission_scope: string;
+    message: string;
+  }) {
+    const { data } = await apiClient.post<{
+      reference_id: string;
+      persisted: boolean;
+      email_delivery_configured: boolean;
+      message: string;
+    }>("/public/contact", payload);
+    return data;
+  },
+};
+
 export const dashboardApi = {
   async getSummary() {
     const { data } = await apiClient.get<DashboardSummary>("/dashboard/summary");

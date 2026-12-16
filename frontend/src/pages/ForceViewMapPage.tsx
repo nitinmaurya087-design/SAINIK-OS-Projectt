@@ -24,6 +24,7 @@ import {
   Layers,
   Map as MapIcon,
   Maximize2,
+  Mountain,
   Navigation,
   Pentagon,
   RefreshCw,
@@ -46,8 +47,10 @@ import {
 } from "../api/client";
 import type { MapBaseStyle } from "../components/CesiumGlobeViewer";
 import { StatusBadge } from "../components/StatusBadge";
+import { OfflineBanner } from "../components/OfflineBanner";
 import { useAuth } from "../context/AuthContext";
 import { useNotifications } from "../context/NotificationContext";
+import { isOfflineOrNetworkError } from "../db/pageCache";
 import { db } from "../db/database";
 import type {
   Asset,
@@ -81,8 +84,39 @@ const SATELLITE_TILES =
   import.meta.env.VITE_SATELLITE_TILES_URL ||
   "https://server.arcgisonline.com/ArcGIS/rest/services/World_Imagery/MapServer/tile/{z}/{y}/{x}";
 const HYBRID_LABEL_TILES =
+  import.meta.env.VITE_HYBRID_LABELS_URL ||
   "https://server.arcgisonline.com/ArcGIS/rest/services/Reference/World_Boundaries_and_Places/MapServer/tile/{z}/{y}/{x}";
-const TERRAIN_TILES = "https://tile.opentopomap.org/{z}/{x}/{y}.png";
+const HYBRID_ROADS_TILES =
+  import.meta.env.VITE_HYBRID_ROADS_URL ||
+  "https://server.arcgisonline.com/ArcGIS/rest/services/Reference/World_Transportation/MapServer/tile/{z}/{y}/{x}";
+const TERRAIN_TILES =
+  import.meta.env.VITE_TERRAIN_TILES_URL ||
+  "https://tile.opentopomap.org/{z}/{x}/{y}.png";
+const TERRAIN_DEM_TILES =
+  import.meta.env.VITE_TERRAIN_DEM_URL ||
+  "https://s3.amazonaws.com/elevation-tiles-prod/terrarium/{z}/{x}/{y}.png";
+
+const INDIA_OVERVIEW = {
+  center: [78.9629, 22.5937] as [number, number],
+  zoom: 4.3,
+};
+
+const INDIA_LOCATIONS: Array<{ label: string; lon: number; lat: number; zoom: number }> = [
+  { label: "India (All States)", lon: 78.9629, lat: 22.5937, zoom: 4.3 },
+  { label: "New Delhi (NCR)", lon: 77.209, lat: 28.6139, zoom: 10.5 },
+  { label: "Mumbai (Maharashtra)", lon: 72.8777, lat: 19.076, zoom: 10.5 },
+  { label: "Bengaluru (Karnataka)", lon: 77.5946, lat: 12.9716, zoom: 10.5 },
+  { label: "Chennai (Tamil Nadu)", lon: 80.2707, lat: 13.0827, zoom: 10.5 },
+  { label: "Hyderabad (Telangana)", lon: 78.4867, lat: 17.385, zoom: 10.5 },
+  { label: "Kolkata (West Bengal)", lon: 88.3639, lat: 22.5726, zoom: 10.5 },
+  { label: "Leh (Ladakh)", lon: 77.5771, lat: 34.1526, zoom: 10.0 },
+  { label: "Srinagar (J&K)", lon: 74.7973, lat: 34.0837, zoom: 10.5 },
+  { label: "Jaipur (Rajasthan)", lon: 75.7873, lat: 26.9124, zoom: 10.5 },
+  { label: "Jaisalmer (Rajasthan)", lon: 70.9083, lat: 26.9157, zoom: 11.2 },
+  { label: "Pune (Maharashtra)", lon: 73.8567, lat: 18.5204, zoom: 10.5 },
+  { label: "Guwahati (Assam)", lon: 91.7362, lat: 26.1445, zoom: 10.5 },
+  { label: "Ahmedabad (Gujarat)", lon: 72.5714, lat: 23.0225, zoom: 10.5 },
+];
 
 function makeMapStyle(style: MapBaseStyle): maplibregl.StyleSpecification {
   if (style === "satellite") {
@@ -107,7 +141,12 @@ function makeMapStyle(style: MapBaseStyle): maplibregl.StyleSpecification {
           type: "raster",
           tiles: [SATELLITE_TILES],
           tileSize: 256,
-          attribution: "Imagery & Labels © Esri",
+          attribution: "Imagery, Roads & Labels © Esri",
+        },
+        roads: {
+          type: "raster",
+          tiles: [HYBRID_ROADS_TILES],
+          tileSize: 256,
         },
         labels: {
           type: "raster",
@@ -117,6 +156,7 @@ function makeMapStyle(style: MapBaseStyle): maplibregl.StyleSpecification {
       },
       layers: [
         { id: "base-tiles", type: "raster", source: "base", minzoom: 0, maxzoom: 19 },
+        { id: "hybrid-roads", type: "raster", source: "roads", minzoom: 0, maxzoom: 19 },
         { id: "hybrid-labels", type: "raster", source: "labels", minzoom: 0, maxzoom: 19 },
       ],
     };
@@ -174,13 +214,23 @@ export const ForceViewMapPage: React.FC = () => {
   const [baseStyle, setBaseStyle] = useState<MapBaseStyle>("osm");
   const [drawMode, setDrawMode] = useState<"idle" | "polygon" | "rectangle">("idle");
   const [isTilted, setIsTilted] = useState(false);
+  const [terrain3d, setTerrain3d] = useState(false);
+  const [legendOpen, setLegendOpen] = useState(true);
+  const [mapLoading, setMapLoading] = useState(true);
+  const [tileError, setTileError] = useState<string | null>(null);
+  const [selectedRegion, setSelectedRegion] = useState("India (All States)");
 
   const [layersOpen, setLayersOpen] = useState(false);
   const [showAssetsLayer, setShowAssetsLayer] = useState(true);
   const [showAoisLayer, setShowAoisLayer] = useState(true);
 
   const [searchQuery, setSearchQuery] = useState("");
-  const [mouseCoords, setMouseCoords] = useState<{ lat: number; lon: number } | null>(null);
+  const [mouseCoords, setMouseCoords] = useState<{
+    lat: number;
+    lon: number;
+    zoom: number;
+    pitch: number;
+  } | null>(null);
 
   const [assets, setAssets] = useState<Asset[]>([]);
   const [aois, setAois] = useState<GeoAOI[]>([]);
@@ -260,7 +310,19 @@ export const ForceViewMapPage: React.FC = () => {
       setLastUpdated(new Date());
     } catch (err) {
       if (mountedRef.current) {
-        setError(extractErrorMessage(err, "Telemetry connection interrupted"));
+        if (isOfflineOrNetworkError(err)) {
+          try {
+            const cachedAssets = await db.syncMeta.get("cached_assets");
+            const cachedAois = await db.syncMeta.get("cached_aois");
+            if (Array.isArray(cachedAssets?.value)) setAssets(cachedAssets.value as Asset[]);
+            if (Array.isArray(cachedAois?.value)) setAois(cachedAois.value as GeoAOI[]);
+          } catch {
+            // Ignore
+          }
+          setError(null);
+        } else {
+          setError(extractErrorMessage(err, "Telemetry connection interrupted"));
+        }
       }
     } finally {
       if (mountedRef.current) {
@@ -323,9 +385,10 @@ export const ForceViewMapPage: React.FC = () => {
     const map = new maplibregl.Map({
       container,
       style: makeMapStyle(baseStyle),
-      center: [70.91, 26.91],
-      zoom: 11.4,
+      center: INDIA_OVERVIEW.center,
+      zoom: INDIA_OVERVIEW.zoom,
       pitch: isTilted ? 52 : 0,
+      maxPitch: 75,
     });
 
     map.addControl(
@@ -343,6 +406,8 @@ export const ForceViewMapPage: React.FC = () => {
       setMouseCoords({
         lat: Number(e.lngLat.lat.toFixed(5)),
         lon: Number(e.lngLat.lng.toFixed(5)),
+        zoom: Number((map.getZoom?.() ?? INDIA_OVERVIEW.zoom).toFixed(1)),
+        pitch: Math.round(map.getPitch?.() ?? 0),
       });
     });
 
@@ -356,7 +421,22 @@ export const ForceViewMapPage: React.FC = () => {
     });
 
     map.on("load", () => {
+      setMapLoading(false);
+      setTileError(null);
       syncAoiLayers(map, aois, showAoisLayer);
+      try {
+        if (!map.getSource?.("terrarium-dem")) {
+          map.addSource?.("terrarium-dem", {
+            type: "raster-dem",
+            tiles: [TERRAIN_DEM_TILES],
+            tileSize: 256,
+            encoding: "terrarium",
+            maxzoom: 15,
+          });
+        }
+      } catch {
+        // Ignore in headless/mocked environments
+      }
       try {
         draw.start();
         draw.on("finish", (id) => {
@@ -376,6 +456,13 @@ export const ForceViewMapPage: React.FC = () => {
 
     map.on("styledata", () => {
       syncAoiLayers(map, aois, showAoisLayer);
+    });
+
+    map.on("error", () => {
+      if (mountedRef.current) {
+        setMapLoading(false);
+        setTileError("Map tile request failed or was interrupted.");
+      }
     });
 
     const ro = new ResizeObserver(() => {
@@ -531,7 +618,87 @@ export const ForceViewMapPage: React.FC = () => {
 
   const handleRecenter = () => {
     setIsTilted(false);
-    mapRef.current?.flyTo({ center: [70.91, 26.91], zoom: 11.4, bearing: 0, pitch: 0 });
+    setSelectedRegion("India (All States)");
+    mapRef.current?.flyTo({
+      center: INDIA_OVERVIEW.center,
+      zoom: INDIA_OVERVIEW.zoom,
+      bearing: 0,
+      pitch: 0,
+    });
+  };
+
+  const handleLocateMe = () => {
+    if (typeof navigator === "undefined" || !("geolocation" in navigator)) {
+      pushToast({
+        title: "GPS Unavailable",
+        message: "Browser geolocation API is not supported on this device.",
+        variant: "warning",
+      });
+      return;
+    }
+    navigator.geolocation.getCurrentPosition(
+      (pos) => {
+        const { latitude, longitude } = pos.coords;
+        mapRef.current?.flyTo({
+          center: [longitude, latitude],
+          zoom: 13.5,
+          essential: true,
+        });
+        pushToast({
+          title: "Device GPS Fix",
+          message: `Centered at ${latitude.toFixed(4)}, ${longitude.toFixed(4)}`,
+          variant: "info",
+        });
+      },
+      (err) => {
+        pushToast({
+          title: "GPS Permission / Fix Failed",
+          message: err.message || "Location permission denied or unavailable.",
+          variant: "warning",
+        });
+      },
+      { enableHighAccuracy: true, timeout: 8000 }
+    );
+  };
+
+  const handleIndiaJump = (label: string) => {
+    setSelectedRegion(label);
+    const target = INDIA_LOCATIONS.find((l) => l.label === label);
+    if (!target) return;
+    mapRef.current?.flyTo({
+      center: [target.lon, target.lat],
+      zoom: target.zoom,
+      essential: true,
+      duration: 1200,
+    });
+  };
+
+  const handleToggleTerrain3d = (enabled: boolean) => {
+    setTerrain3d(enabled);
+    const map = mapRef.current;
+    if (!map || typeof map.setTerrain !== "function") return;
+    try {
+      if (enabled) {
+        if (!map.getSource?.("terrarium-dem")) {
+          map.addSource?.("terrarium-dem", {
+            type: "raster-dem",
+            tiles: [TERRAIN_DEM_TILES],
+            tileSize: 256,
+            encoding: "terrarium",
+            maxzoom: 15,
+          });
+        }
+        map.setTerrain({ source: "terrarium-dem", exaggeration: 1.35 });
+        if (!isTilted) {
+          setIsTilted(true);
+          map.easeTo?.({ pitch: 48, duration: 500 });
+        }
+      } else {
+        map.setTerrain(null);
+      }
+    } catch {
+      // Safe fallback
+    }
   };
 
   const handleResetNorth = () => {
@@ -667,6 +834,12 @@ export const ForceViewMapPage: React.FC = () => {
 
   return (
     <div className="flex h-[calc(100vh-7.5rem)] flex-col gap-2.5">
+      <OfflineBanner
+        online={online}
+        cachedAt={lastUpdated?.toISOString() ?? null}
+        hasCachedData={assets.length > 0}
+        moduleName="ForceView Live Map (External map tiles & live telemetry require internet)"
+      />
       {/* Command Map Toolbar */}
       <div className="flex flex-col gap-2 rounded border border-[#344238] bg-[#19231D] p-2.5 lg:flex-row lg:items-center lg:justify-between">
         <div className="flex flex-wrap items-center gap-3">
@@ -692,6 +865,21 @@ export const ForceViewMapPage: React.FC = () => {
               className="w-48 rounded border border-[#344238] bg-[#101713] py-1 pl-8 pr-2 text-xs text-[#E7EBDD] placeholder-[#A7B09F]/60 focus:border-[#79845A] focus:outline-none"
             />
           </form>
+
+          {viewMode === "2d" && (
+            <select
+              aria-label="Explore India region"
+              value={selectedRegion}
+              onChange={(e) => handleIndiaJump(e.target.value)}
+              className="rounded border border-[#344238] bg-[#101713] px-2.5 py-1 text-xs text-[#E7EBDD] focus:border-[#79845A] focus:outline-none"
+            >
+              {INDIA_LOCATIONS.map((loc) => (
+                <option key={loc.label} value={loc.label}>
+                  {loc.label}
+                </option>
+              ))}
+            </select>
+          )}
         </div>
 
         <div className="flex flex-wrap items-center gap-1.5">
@@ -828,6 +1016,15 @@ export const ForceViewMapPage: React.FC = () => {
                 <RotateCcw className="h-3.5 w-3.5 text-[#79845A]" />
                 Center
               </button>
+              <button
+                type="button"
+                onClick={handleLocateMe}
+                className="inline-flex items-center gap-1 rounded border border-[#344238] bg-[#202C24] px-2 py-1 text-[11px] text-[#E7EBDD]"
+                title="Center on device GPS (requires browser permission)"
+              >
+                <Navigation className="h-3.5 w-3.5 text-[#79845A]" />
+                Locate
+              </button>
             </>
           )}
 
@@ -907,13 +1104,86 @@ export const ForceViewMapPage: React.FC = () => {
           </div>
         )}
 
+        {tileError && online && (
+          <div className="flex flex-wrap items-center justify-between gap-2 border-b border-[#C65B50]/40 bg-[#C65B50]/15 px-3 py-1.5 text-xs text-[#E7EBDD]">
+            <span>{tileError}</span>
+            <div className="flex gap-2">
+              <button
+                type="button"
+                onClick={() => {
+                  setTileError(null);
+                  setMapLoading(true);
+                  mapRef.current?.setStyle(makeMapStyle(baseStyle));
+                }}
+                className="rounded border border-[#344238] bg-[#202C24] px-2 py-0.5 text-[11px] font-medium hover:bg-white/10"
+              >
+                Retry Tiles
+              </button>
+              {baseStyle !== "osm" && (
+                <button
+                  type="button"
+                  onClick={() => {
+                    setTileError(null);
+                    handleStyleChange("osm");
+                  }}
+                  className="rounded bg-[#79845A] px-2 py-0.5 text-[11px] font-semibold text-[#101713]"
+                >
+                  Switch to OpenStreetMap
+                </button>
+              )}
+            </div>
+          </div>
+        )}
+
         {viewMode === "2d" && (
           <>
-            <div ref={mapContainerRef} className="h-full w-full min-h-[380px]" />
+            <div ref={mapContainerRef} className="h-full w-full min-h-[420px]" />
+            {mapLoading && online && (
+              <div className="pointer-events-none absolute left-3 top-3 z-10 rounded border border-[#344238] bg-[#101713]/90 px-2.5 py-1 text-[11px] text-[#A7B09F]">
+                Loading map tiles...
+              </div>
+            )}
+
+            {/* Map Legend */}
+            <div className="absolute bottom-9 left-2 z-10 rounded border border-[#344238] bg-[#101713]/90 px-2.5 py-2 text-[11px] text-[#E7EBDD] shadow-lg">
+              <div className="flex items-center justify-between gap-3">
+                <span className="font-semibold uppercase tracking-wider text-[#79845A]">
+                  Map Legend
+                </span>
+                <button
+                  type="button"
+                  onClick={() => setLegendOpen((v) => !v)}
+                  className="text-[10px] text-[#A7B09F] hover:text-[#E7EBDD]"
+                >
+                  {legendOpen ? "Hide" : "Show"}
+                </button>
+              </div>
+              {legendOpen && (
+                <div className="mt-1.5 space-y-1 text-[10px] text-[#A7B09F]">
+                  <div className="flex items-center gap-1.5">
+                    <span className="h-2.5 w-2.5 rounded-full bg-[#526B45]" />
+                    <span>Operational Asset</span>
+                  </div>
+                  <div className="flex items-center gap-1.5">
+                    <span className="h-2.5 w-2.5 rounded-full bg-[#C65B50]" />
+                    <span>Faulty Asset</span>
+                  </div>
+                  <div className="flex items-center gap-1.5">
+                    <span className="h-2.5 w-2.5 rounded-full bg-[#D5A441]" />
+                    <span>Maintenance</span>
+                  </div>
+                  <div className="flex items-center gap-1.5">
+                    <span className="h-2.5 w-2.5 rounded-sm border border-[#D5A441] bg-[#79845A]/30" />
+                    <span>Sector AOI</span>
+                  </div>
+                </div>
+              )}
+            </div>
+
             {mouseCoords && (
               <div className="pointer-events-none absolute bottom-2 left-2 z-10 flex items-center gap-1.5 rounded border border-[#344238] bg-[#101713]/90 px-2 py-0.5 font-mono text-[10px] text-[#A7B09F]">
                 <Crosshair className="h-3 w-3 text-[#79845A]" />
-                {mouseCoords.lat.toFixed(5)}, {mouseCoords.lon.toFixed(5)}
+                {mouseCoords.lat.toFixed(5)}, {mouseCoords.lon.toFixed(5)} · z{mouseCoords.zoom} · {mouseCoords.pitch}°
               </div>
             )}
           </>
@@ -1019,6 +1289,19 @@ export const ForceViewMapPage: React.FC = () => {
                   onChange={(e) => setShowAoisLayer(e.target.checked)}
                 />
               </label>
+              {viewMode === "2d" && (
+                <label className="flex cursor-pointer items-center justify-between text-[#E7EBDD]">
+                  <span className="flex items-center gap-1.5">
+                    <Mountain className="h-3.5 w-3.5 text-[#79845A]" />
+                    3D Terrain Elevation
+                  </span>
+                  <input
+                    type="checkbox"
+                    checked={terrain3d}
+                    onChange={(e) => handleToggleTerrain3d(e.target.checked)}
+                  />
+                </label>
+              )}
             </div>
           </div>
         )}

@@ -29,7 +29,9 @@ import {
 } from "../api/client";
 import type { DashboardSummary } from "../types";
 import { StatusBadge } from "../components/StatusBadge";
+import { OfflineBanner } from "../components/OfflineBanner";
 import { useNotifications } from "../context/NotificationContext";
+import { getModuleCache, isOfflineOrNetworkError, setModuleCache } from "../db/pageCache";
 
 const STATUS_COLORS: Record<string, string> = {
   operational: "#526B45",
@@ -38,29 +40,55 @@ const STATUS_COLORS: Record<string, string> = {
 };
 
 export const DashboardPage: React.FC = () => {
-  const { online, syncStats } = useNotifications();
+  const { online = true, syncStats } = useNotifications();
   const [summary, setSummary] = useState<DashboardSummary | null>(null);
   const [topRisky, setTopRisky] = useState<AssetRiskResult[]>([]);
   const [loading, setLoading] = useState(true);
   const [error, setError] = useState<string | null>(null);
   const [lastUpdated, setLastUpdated] = useState<Date | null>(null);
+  const [cachedAt, setCachedAt] = useState<string | null>(null);
 
   const fetchSummary = useCallback(async () => {
+    if (!online) {
+      const cached = await getModuleCache<DashboardSummary>("dashboard");
+      if (cached) {
+        setSummary(cached.data);
+        setCachedAt(cached.cachedAt);
+        setError(null);
+      } else {
+        setError(null);
+      }
+      setLoading(false);
+      return;
+    }
     try {
       const data = await dashboardApi.getSummary();
       setSummary(data);
       setError(null);
+      setCachedAt(null);
       setLastUpdated(new Date());
+      void setModuleCache("dashboard", data);
       intelligenceApi
         .getTopRiskyAssets(5)
         .then(setTopRisky)
         .catch(() => {});
     } catch (err) {
-      setError(extractErrorMessage(err, "Unable to load dashboard telemetry"));
+      if (isOfflineOrNetworkError(err)) {
+        const cached = await getModuleCache<DashboardSummary>("dashboard");
+        if (cached) {
+          setSummary(cached.data);
+          setCachedAt(cached.cachedAt);
+          setError(null);
+          return;
+        }
+        setError(null);
+      } else {
+        setError(extractErrorMessage(err, "Unable to load dashboard telemetry"));
+      }
     } finally {
       setLoading(false);
     }
-  }, []);
+  }, [online]);
 
   useEffect(() => {
     fetchSummary();
@@ -84,7 +112,17 @@ export const DashboardPage: React.FC = () => {
     );
   }
 
-  if (!summary) return null;
+  if (!summary) {
+    return (
+      <OfflineBanner
+        online={online}
+        cachedAt={cachedAt}
+        hasCachedData={false}
+        moduleName="Commander Dashboard"
+        serverActionsDisabled={false}
+      />
+    );
+  }
 
   const kpis = [
     {
@@ -133,25 +171,42 @@ export const DashboardPage: React.FC = () => {
 
   return (
     <div className="space-y-6">
-      <div className="flex flex-col gap-3 sm:flex-row sm:items-center sm:justify-between">
+      <OfflineBanner
+        online={online}
+        cachedAt={cachedAt}
+        hasCachedData={Boolean(summary)}
+        moduleName="Commander Dashboard"
+        serverActionsDisabled={false}
+      />
+      <div className="flex flex-col gap-3 border-b border-[#232B26] pb-4 sm:flex-row sm:items-end sm:justify-between">
         <div>
-          <h1 className="text-xl font-semibold tracking-tight text-[#E7EBDD] sm:text-2xl">
+          <p className="font-mono-tech text-[10px] uppercase tracking-[0.2em] text-[#79845A]">
+            SECTOR COMMAND CENTER · LIVE TELEMETRY
+          </p>
+          <h1 className="font-display mt-1 text-2xl font-bold tracking-tight text-[#E7EBDD] sm:text-3xl">
             Commander Operations Dashboard
           </h1>
-          <p className="mt-0.5 text-sm text-[#A7B09F]">
+          <p className="mt-0.5 text-xs text-[#A7B09F]">
             Live fleet readiness, fault telemetry, and sector deployment overview
           </p>
         </div>
-        <div className="flex flex-wrap items-center gap-3">
+        <div className="flex flex-wrap items-center gap-2">
+          <Link
+            to="/map"
+            className="inline-flex items-center gap-1.5 border border-[#79845A]/50 bg-[#151B17] px-3 py-1.5 font-mono-tech text-[11px] uppercase tracking-wider text-[#E7EBDD] hover:border-[#79845A]"
+          >
+            <MapPin className="h-3.5 w-3.5 text-[#79845A]" />
+            India GIS Map
+          </Link>
           {lastUpdated && (
-            <span className="font-mono text-xs text-[#A7B09F]">
-              Synced {lastUpdated.toLocaleTimeString()}
+            <span className="font-mono-tech text-[11px] text-[#A7B09F]">
+              SYNC {lastUpdated.toLocaleTimeString()}
             </span>
           )}
           <button
             type="button"
             onClick={fetchSummary}
-            className="inline-flex items-center gap-1.5 rounded-lg border border-[#344238] bg-[#202C24] px-3 py-1.5 text-xs font-medium text-[#E7EBDD] hover:border-[#79845A]/40"
+            className="inline-flex items-center gap-1.5 border border-[#2B352E] bg-[#131815] px-3 py-1.5 font-mono-tech text-[11px] uppercase tracking-wider text-[#E7EBDD] hover:border-[#79845A]"
           >
             <RefreshCw className="h-3.5 w-3.5 text-[#79845A]" />
             Refresh
@@ -166,7 +221,7 @@ export const DashboardPage: React.FC = () => {
       )}
 
       {/* Offline-First Sync Telemetry Strip */}
-      <div className="flex flex-wrap items-center justify-between gap-3 rounded-lg border border-[#344238] bg-[#202C24] px-4 py-3 text-xs">
+      <div className="flex flex-wrap items-center justify-between gap-3 border border-[#232B26] bg-[#0B0E0C] px-4 py-2.5 text-xs">
         <div className="flex flex-wrap items-center gap-4">
           <span className="flex items-center gap-1.5 font-semibold text-[#E7EBDD]">
             <span
@@ -197,21 +252,21 @@ export const DashboardPage: React.FC = () => {
       </div>
 
       {/* KPI Grid */}
-      <div className="grid grid-cols-2 gap-4 sm:grid-cols-3 xl:grid-cols-6">
+      <div className="grid grid-cols-2 gap-px border border-[#232B26] bg-[#232B26] sm:grid-cols-3 xl:grid-cols-6">
         {kpis.map((kpi) => {
           const Icon = kpi.icon;
           return (
             <div
               key={kpi.label}
-              className="rounded-lg border border-[#344238] bg-[#202C24] p-4"
+              className="bg-[#0B0E0C] p-4"
             >
               <div className="flex items-center justify-between">
-                <span className="text-xs font-medium text-[#A7B09F]">
+                <span className="font-mono-tech text-[10px] uppercase tracking-wider text-[#A7B09F]">
                   {kpi.label}
                 </span>
                 <Icon className={`h-4 w-4 ${kpi.accent}`} />
               </div>
-              <p className="mt-2 font-mono text-2xl font-bold text-[#E7EBDD]">
+              <p className="mt-2 font-display text-2xl font-bold text-[#E7EBDD]">
                 {kpi.value}
               </p>
             </div>

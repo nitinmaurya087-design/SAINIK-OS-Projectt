@@ -20,6 +20,7 @@ from app.schemas import (
     StockMovementOut,
 )
 from app.sync_service import asset_to_dict, fault_to_dict, record_sync_change
+from app.intelligence.predictive import invalidate_risk_cache
 
 router = APIRouter(tags=["inventory-maintenance"])
 
@@ -383,6 +384,7 @@ def authorize_maintenance(
     db.add(rec)
     db.commit()
     db.refresh(rec)
+    invalidate_risk_cache()
     loaded = (
         db.query(MaintenanceRecord)
         .options(joinedload(MaintenanceRecord.asset))
@@ -439,4 +441,5 @@ def update_maintenance(
 
     db.commit()
     db.refresh(rec)
+    invalidate_risk_cache()
     return _maintenance_to_out(rec)

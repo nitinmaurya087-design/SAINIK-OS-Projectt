@@ -5,6 +5,7 @@ import {
   intelligenceApi,
   type ResourcePlanResult,
 } from "../api/client";
+import { OfflineBanner } from "../components/OfflineBanner";
 import { useAuth } from "../context/AuthContext";
 import { useNotifications } from "../context/NotificationContext";
 
@@ -19,7 +20,7 @@ const ASSET_TYPES = [
 
 export const ReadinessPlannerPage: React.FC = () => {
   const { user } = useAuth();
-  const { pushToast } = useNotifications();
+  const { online = true, pushToast } = useNotifications();
   const isCommander = user?.role === "commander";
 
   const [title, setTitle] = useState("7-Day Sector Readiness Advisory");
@@ -91,6 +92,11 @@ export const ReadinessPlannerPage: React.FC = () => {
 
   return (
     <div className="space-y-6">
+      <OfflineBanner
+        online={online}
+        hasCachedData={history.length > 0}
+        moduleName="Readiness Planner"
+      />
       <div>
         <h1 className="text-2xl font-semibold text-[#E7EBDD]">
           Resource Readiness Planner (Advisory Only)

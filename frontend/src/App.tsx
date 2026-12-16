@@ -1,6 +1,6 @@
 import React from "react";
 import { BrowserRouter, Navigate, Route, Routes } from "react-router-dom";
-import { AuthProvider, useAuth } from "./context/AuthContext";
+import { AuthProvider } from "./context/AuthContext";
 import { NotificationProvider } from "./context/NotificationContext";
 import { Layout } from "./components/Layout";
 import { ErrorBoundary } from "./components/ErrorBoundary";
@@ -18,14 +18,15 @@ import { ReportsPage } from "./pages/ReportsPage";
 import { ReadinessPlannerPage } from "./pages/ReadinessPlannerPage";
 import { AssistantPage } from "./pages/AssistantPage";
 import { SecurityPage } from "./pages/SecurityPage";
-
-const HomeRedirect: React.FC = () => {
-  const { user } = useAuth();
-  if (user?.role === "commander") {
-    return <DashboardPage />;
-  }
-  return <Navigate to="/field" replace />;
-};
+import { HomePage } from "./pages/public/HomePage";
+import { PlatformPage } from "./pages/public/PlatformPage";
+import { GeospatialPage } from "./pages/public/GeospatialPage";
+import { OperationsPage } from "./pages/public/OperationsPage";
+import { IntelligencePage } from "./pages/public/IntelligencePage";
+import { SecurityOverviewPage } from "./pages/public/SecurityOverviewPage";
+import { MediaPage } from "./pages/public/MediaPage";
+import { AboutPage } from "./pages/public/AboutPage";
+import { ContactPage } from "./pages/public/ContactPage";
 
 export const App: React.FC = () => {
   return (
@@ -34,10 +35,23 @@ export const App: React.FC = () => {
         <AuthProvider>
           <NotificationProvider>
             <Routes>
+              {/* Public Multi-Page Presentation Website */}
+              <Route path="/" element={<HomePage />} />
+              <Route path="/showcase" element={<HomePage />} />
+              <Route path="/platform" element={<PlatformPage />} />
+              <Route path="/geospatial" element={<GeospatialPage />} />
+              <Route path="/operations" element={<OperationsPage />} />
+              <Route path="/intelligence" element={<IntelligencePage />} />
+              <Route path="/security-overview" element={<SecurityOverviewPage />} />
+              <Route path="/media" element={<MediaPage />} />
+              <Route path="/about" element={<AboutPage />} />
+              <Route path="/contact" element={<ContactPage />} />
               <Route path="/login" element={<LoginPage />} />
+
+              {/* Strictly Protected Private Command Portal */}
               <Route element={<ProtectedRoute />}>
                 <Route element={<Layout />}>
-                  <Route path="/" element={<HomeRedirect />} />
+                  <Route path="/dashboard" element={<DashboardPage />} />
                   <Route path="/map" element={<ForceViewMapPage />} />
                   <Route path="/assets" element={<AssetsPage />} />
                   <Route path="/faults" element={<FaultsPage />} />

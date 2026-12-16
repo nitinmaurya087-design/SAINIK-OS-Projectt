@@ -1,12 +1,14 @@
 import React, { useCallback, useEffect, useState } from "react";
 import { Activity, KeyRound, Lock, RefreshCw, ShieldCheck } from "lucide-react";
 import { extractErrorMessage, intelligenceApi } from "../api/client";
+import { OfflineBanner } from "../components/OfflineBanner";
 import { useAuth } from "../context/AuthContext";
 import { useNotifications } from "../context/NotificationContext";
+import { getModuleCache, isOfflineOrNetworkError, setModuleCache } from "../db/pageCache";
 
 export const SecurityPage: React.FC = () => {
   const { user } = useAuth();
-  const { pushToast } = useNotifications();
+  const { online = true, pushToast } = useNotifications();
   const isCommander = user?.role === "commander";
 
   const [overview, setOverview] = useState<Awaited<
@@ -18,9 +20,23 @@ export const SecurityPage: React.FC = () => {
   const [totpSetup, setTotpSetup] = useState<{ secret: string; otpauth_uri: string } | null>(null);
   const [totpCode, setTotpCode] = useState("");
   const [error, setError] = useState<string | null>(null);
+  const [cachedAt, setCachedAt] = useState<string | null>(null);
 
   const loadData = useCallback(async () => {
     if (!isCommander) return;
+    if (!online) {
+      const cached = await getModuleCache<{
+        overview: Awaited<ReturnType<typeof intelligenceApi.getSecurityOverview>>;
+        anomalies: Awaited<ReturnType<typeof intelligenceApi.getTelemetryAnomalies>>;
+      }>("security");
+      if (cached) {
+        setOverview(cached.data.overview);
+        setAnomalies(cached.data.anomalies);
+        setCachedAt(cached.cachedAt);
+      }
+      setError(null);
+      return;
+    }
     try {
       const [sec, anom] = await Promise.all([
         intelligenceApi.getSecurityOverview(),
@@ -28,11 +44,26 @@ export const SecurityPage: React.FC = () => {
       ]);
       setOverview(sec);
       setAnomalies(anom);
+      setCachedAt(null);
       setError(null);
+      void setModuleCache("security", { overview: sec, anomalies: anom });
     } catch (err) {
-      setError(extractErrorMessage(err, "Failed to load security overview"));
+      if (isOfflineOrNetworkError(err)) {
+        const cached = await getModuleCache<{
+          overview: Awaited<ReturnType<typeof intelligenceApi.getSecurityOverview>>;
+          anomalies: Awaited<ReturnType<typeof intelligenceApi.getTelemetryAnomalies>>;
+        }>("security");
+        if (cached) {
+          setOverview(cached.data.overview);
+          setAnomalies(cached.data.anomalies);
+          setCachedAt(cached.cachedAt);
+        }
+        setError(null);
+      } else {
+        setError(extractErrorMessage(err, "Failed to load security overview"));
+      }
     }
-  }, [isCommander]);
+  }, [isCommander, online]);
 
   useEffect(() => {
     void loadData();
@@ -67,6 +98,12 @@ export const SecurityPage: React.FC = () => {
 
   return (
     <div className="space-y-6">
+      <OfflineBanner
+        online={online}
+        cachedAt={cachedAt}
+        hasCachedData={Boolean(overview)}
+        moduleName="Security & Anomalies"
+      />
       <div className="flex flex-wrap items-center justify-between gap-3">
         <div>
           <h1 className="text-2xl font-semibold text-[#E7EBDD]">

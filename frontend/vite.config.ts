@@ -39,13 +39,35 @@ export default defineConfig({
       },
       workbox: {
         globPatterns: ["**/*.{js,css,html,svg,png,ico,woff2}"],
-        globIgnores: ["cesium/**"],
+        globIgnores: [
+          "cesium/**",
+          "media/**",
+          "assets/CesiumGlobeViewer-*",
+          "assets/ThreeTacticalViewer-*",
+        ],
         maximumFileSizeToCacheInBytes: 6 * 1024 * 1024,
         navigateFallback: "/index.html",
+        navigateFallbackDenylist: [
+          /^\/sw\.js$/,
+          /^\/workbox-.*\.js$/,
+          /^\/manifest\.webmanifest$/,
+          /^\/offline\.html$/,
+        ],
         cleanupOutdatedCaches: true,
         runtimeCaching: [
           {
-            urlPattern: /\/(auth|sync|assets|faults|dashboard|inventory|maintenance|gis|audit|privacy|telemetry|readiness|assistant|security)(\/|$)/,
+            urlPattern: ({ url }) => url.pathname.startsWith("/assets/"),
+            handler: "CacheFirst",
+            options: {
+              cacheName: "static-assets-cache",
+              expiration: {
+                maxEntries: 60,
+                maxAgeSeconds: 30 * 24 * 60 * 60,
+              },
+            },
+          },
+          {
+            urlPattern: /\/(auth|sync|faults|dashboard|inventory|maintenance|gis|audit|privacy|telemetry|readiness|assistant|security)(\/|$)/,
             handler: "NetworkOnly",
           },
         ],

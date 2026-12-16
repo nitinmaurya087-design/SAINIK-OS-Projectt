@@ -3,19 +3,22 @@ import { AlertOctagon, Search, Wrench, X } from "lucide-react";
 import { useNavigate } from "react-router-dom";
 import { extractErrorMessage, faultsApi, POLL_INTERVAL_MS } from "../api/client";
 import { StatusBadge } from "../components/StatusBadge";
+import { OfflineBanner } from "../components/OfflineBanner";
 import { useAuth } from "../context/AuthContext";
 import { useNotifications } from "../context/NotificationContext";
+import { getModuleCache, isOfflineOrNetworkError, setModuleCache } from "../db/pageCache";
 import type { Fault, FaultStatus } from "../types";
 
 export const FaultsPage: React.FC = () => {
   const { user } = useAuth();
   const navigate = useNavigate();
-  const { pushToast, refreshFaultFeed } = useNotifications();
+  const { online = true, pushToast, refreshFaultFeed } = useNotifications();
   const isCommander = user?.role === "commander";
 
   const [faults, setFaults] = useState<Fault[]>([]);
   const [loading, setLoading] = useState(true);
   const [error, setError] = useState<string | null>(null);
+  const [cachedAt, setCachedAt] = useState<string | null>(null);
 
   const [search, setSearch] = useState("");
   const [severityFilter, setSeverityFilter] = useState("all");
@@ -25,6 +28,16 @@ export const FaultsPage: React.FC = () => {
   const [updatingId, setUpdatingId] = useState<number | null>(null);
 
   const fetchFaults = useCallback(async () => {
+    if (!online) {
+      const cached = await getModuleCache<Fault[]>("faults");
+      if (cached) {
+        setFaults(cached.data);
+        setCachedAt(cached.cachedAt);
+      }
+      setError(null);
+      setLoading(false);
+      return;
+    }
     try {
       const data = await faultsApi.list({
         search: search.trim() || undefined,
@@ -33,15 +46,28 @@ export const FaultsPage: React.FC = () => {
       });
       setFaults(data);
       setError(null);
+      setCachedAt(null);
+      if (!search.trim() && severityFilter === "all" && statusFilter === "all") {
+        void setModuleCache("faults", data);
+      }
       setSelectedFault((prev) =>
         prev ? data.find((f) => f.id === prev.id) ?? null : null
       );
     } catch (err) {
-      setError(extractErrorMessage(err, "Failed to load fault queue"));
+      if (isOfflineOrNetworkError(err)) {
+        const cached = await getModuleCache<Fault[]>("faults");
+        if (cached) {
+          setFaults(cached.data);
+          setCachedAt(cached.cachedAt);
+        }
+        setError(null);
+      } else {
+        setError(extractErrorMessage(err, "Failed to load fault queue"));
+      }
     } finally {
       setLoading(false);
     }
-  }, [search, severityFilter, statusFilter]);
+  }, [online, search, severityFilter, statusFilter]);
 
   useEffect(() => {
     const debounce = window.setTimeout(fetchFaults, 150);
@@ -76,6 +102,12 @@ export const FaultsPage: React.FC = () => {
 
   return (
     <div className="space-y-6">
+      <OfflineBanner
+        online={online}
+        cachedAt={cachedAt}
+        hasCachedData={faults.length > 0}
+        moduleName="Fault Management"
+      />
       <div className="flex flex-col gap-3 sm:flex-row sm:items-center sm:justify-between">
         <div>
           <h1 className="text-xl font-semibold text-[#E7EBDD] sm:text-2xl">
