@@ -278,6 +278,13 @@ export const ThreeTacticalViewer: React.FC<ThreeTacticalViewerProps> = ({
   return (
     <div className="relative h-full w-full min-h-[380px] bg-[#101713]">
       <div ref={containerRef} className="h-full w-full min-h-[380px]" />
+      {assets.length === 0 && (
+        <div className="pointer-events-none absolute inset-0 z-10 flex items-center justify-center">
+          <div className="rounded border border-[#344238] bg-[#101713]/90 px-4 py-2 text-xs text-[#A7B09F]">
+            No operational assets in current filter (tactical schematic grid active).
+          </div>
+        </div>
+      )}
 
       <div className="absolute bottom-3 left-3 z-10 flex items-center gap-1 rounded border border-[#344238] bg-[#19231D]/95 p-1 text-[11px] text-[#E7EBDD]">
         <button

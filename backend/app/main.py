@@ -9,6 +9,7 @@ from typing import Optional
 
 from fastapi import Depends, FastAPI, HTTPException, Query, Request, status
 from fastapi.middleware.cors import CORSMiddleware
+from pydantic import BaseModel, Field as PydanticField
 from sqlalchemy import or_, text
 from sqlalchemy.orm import Session, joinedload
 
@@ -22,7 +23,7 @@ from app.auth import (
 from app.audit_service import append_audit_log, verify_audit_chain
 from app.config import settings
 from app.database import SessionLocal, ensure_schema_upgrades, get_db
-from app.models import Asset, Fault, InventoryItem, LoginEvent, MaintenanceRecord, SyncChangeLog, User, VisibilityGrant
+from app.models import Asset, ContactRequest, Fault, InventoryItem, LoginEvent, MaintenanceRecord, SyncChangeLog, User, VisibilityGrant
 from app.readiness import calculate_readiness
 from app.routers_enterprise import router as enterprise_router
 from app.routers_gis import router as gis_router
@@ -92,6 +93,7 @@ if not _logger.handlers:
     logging.basicConfig(level=logging.INFO, format="%(message)s")
 
 _login_attempts: dict[str, deque[float]] = defaultdict(deque)
+_contact_attempts: dict[str, deque[float]] = defaultdict(deque)
 
 
 @app.middleware("http")
@@ -102,7 +104,7 @@ async def security_and_logging_middleware(request: Request, call_next):
     response.headers["X-Content-Type-Options"] = "nosniff"
     response.headers["X-Frame-Options"] = "DENY"
     response.headers["Referrer-Policy"] = "strict-origin-when-cross-origin"
-    response.headers["Permissions-Policy"] = "camera=(self), microphone=(self), geolocation=()"
+    response.headers["Permissions-Policy"] = "camera=(self), microphone=(self), geolocation=(self)"
     _logger.info(
         json.dumps(
             {
@@ -681,3 +683,75 @@ def sync_pull(
     ]
     next_cursor = batch[-1].seq if batch else since
     return SyncPullResponse(changes=changes, next_cursor=next_cursor, has_more=has_more)
+
+
+class PublicContactIn(BaseModel):
+    full_name: str = PydanticField(..., min_length=2, max_length=128)
+    email: str = PydanticField(..., min_length=5, max_length=128)
+    organization: str = PydanticField(default="", max_length=128)
+    mission_scope: str = PydanticField(default="Command & Control Evaluation", max_length=128)
+    message: str = PydanticField(..., min_length=10, max_length=2000)
+
+
+@app.post("/public/contact", status_code=status.HTTP_201_CREATED)
+def submit_public_contact(
+    payload: PublicContactIn,
+    request: Request,
+    db: Session = Depends(get_db),
+):
+    if "@" not in payload.email or "." not in payload.email.split("@")[-1]:
+        raise HTTPException(status_code=status.HTTP_422_UNPROCESSABLE_ENTITY, detail="Invalid email address")
+
+    client_ip = request.client.host if request.client else "unknown"
+    now_ts = time.time()
+    bucket = _contact_attempts[client_ip]
+    while bucket and now_ts - bucket[0] > 300:
+        bucket.popleft()
+    if len(bucket) >= 5:
+        raise HTTPException(
+            status_code=status.HTTP_429_TOO_MANY_REQUESTS,
+            detail="Too many contact requests. Please wait a few minutes before retrying.",
+        )
+    bucket.append(now_ts)
+
+    import uuid
+    ref_id = f"SNK-REQ-{uuid.uuid4().hex[:8].upper()}"
+    row = ContactRequest(
+        reference_id=ref_id,
+        full_name=payload.full_name.strip(),
+        email=payload.email.strip(),
+        organization=payload.organization.strip(),
+        mission_scope=payload.mission_scope.strip() or "Command & Control Evaluation",
+        message=payload.message.strip(),
+        ip_address=client_ip,
+    )
+    db.add(row)
+    db.commit()
+    return {
+        "reference_id": ref_id,
+        "persisted": True,
+        "email_delivery_configured": False,
+        "message": "Evaluation request saved to Command Operations database. Outbound email delivery is not configured in this environment.",
+    }
+
+
+@app.get("/public/contact")
+def list_public_contact_requests(
+    limit: int = Query(default=25, ge=1, le=100),
+    db: Session = Depends(get_db),
+    current_user: User = Depends(require_commander),
+):
+    rows = db.query(ContactRequest).order_by(ContactRequest.created_at.desc()).limit(limit).all()
+    return [
+        {
+            "id": r.id,
+            "reference_id": r.reference_id,
+            "full_name": r.full_name,
+            "email": r.email,
+            "organization": r.organization,
+            "mission_scope": r.mission_scope,
+            "message": r.message,
+            "created_at": r.created_at.isoformat() if r.created_at else None,
+        }
+        for r in rows
+    ]

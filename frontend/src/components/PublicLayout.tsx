@@ -147,7 +147,7 @@ export const PublicLayout: React.FC<{ children: React.ReactNode }> = ({
               <p className="font-mono-tech mb-3 text-[11px] uppercase tracking-widest text-[#E7EBDD]">
                 Inquiries
               </p>
-              <p className="text-xs">command@sainikos.local</p>
+              <p className="text-xs">Submit evaluation requests via the Command Inquiry Form.</p>
               <Link
                 to="/contact"
                 className="mt-3 inline-block border border-[#344238] px-3 py-1.5 font-mono-tech text-[10px] uppercase tracking-wider text-[#E7EBDD] hover:border-[#79845A]"

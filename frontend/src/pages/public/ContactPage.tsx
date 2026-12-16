@@ -1,6 +1,7 @@
 import React, { useState } from "react";
 import { Link } from "react-router-dom";
 import { ArrowRight, CheckCircle2 } from "lucide-react";
+import { extractErrorMessage, publicApi } from "../../api/client";
 import { PublicLayout } from "../../components/PublicLayout";
 import { PageHero } from "../../components/PageHero";
 import { useAuth } from "../../context/AuthContext";
@@ -13,7 +14,11 @@ export const ContactPage: React.FC = () => {
   const [missionScope, setMissionScope] = useState("Command & Control Evaluation");
   const [message, setMessage] = useState("");
   const [touched, setTouched] = useState<Record<string, boolean>>({});
-  const [submittedRef, setSubmittedRef] = useState<string | null>(null);
+  const [submitting, setSubmitting] = useState(false);
+  const [submittedResult, setSubmittedResult] = useState<{
+    reference_id: string;
+    message: string;
+  } | null>(null);
   const [formError, setFormError] = useState<string | null>(null);
 
   const portalTarget = token
@@ -35,10 +40,11 @@ export const ContactPage: React.FC = () => {
       ? "Provide at least 10 characters describing your operational requirements."
       : null;
 
-  const handleSubmit = (e: React.FormEvent) => {
+  const handleSubmit = async (e: React.FormEvent) => {
     e.preventDefault();
     setTouched({ fullName: true, email: true, message: true });
     setFormError(null);
+    setSubmittedResult(null);
 
     if (
       fullName.trim().length < 2 ||
@@ -49,31 +55,34 @@ export const ContactPage: React.FC = () => {
       return;
     }
 
-    const refId = `SNK-REQ-${Date.now().toString(36).toUpperCase()}`;
+    setSubmitting(true);
     try {
-      const existing = JSON.parse(
-        localStorage.getItem("sainik_demo_requests") || "[]"
-      );
-      existing.unshift({
-        refId,
-        fullName: fullName.trim(),
+      const res = await publicApi.submitContact({
+        full_name: fullName.trim(),
         email: email.trim(),
         organization: organization.trim(),
-        missionScope,
+        mission_scope: missionScope,
         message: message.trim(),
-        createdAt: new Date().toISOString(),
       });
-      localStorage.setItem("sainik_demo_requests", JSON.stringify(existing.slice(0, 20)));
-    } catch {
-      // Ignore storage errors
+      setSubmittedResult({
+        reference_id: res.reference_id,
+        message: res.message,
+      });
+      setFullName("");
+      setEmail("");
+      setOrganization("");
+      setMessage("");
+      setTouched({});
+    } catch (err) {
+      setFormError(
+        extractErrorMessage(
+          err,
+          "Unable to deliver evaluation request to the backend server."
+        )
+      );
+    } finally {
+      setSubmitting(false);
     }
-
-    setSubmittedRef(refId);
-    setFullName("");
-    setEmail("");
-    setOrganization("");
-    setMessage("");
-    setTouched({});
   };
 
   return (
@@ -98,9 +107,9 @@ export const ContactPage: React.FC = () => {
               </p>
               <div className="space-y-2 border-t border-[#C8C8C0] pt-6 text-xs text-[#2A2F2A]">
                 <p className="font-mono-tech uppercase tracking-wider text-[#4D5742]">
-                  Direct Channels
+                  Submission Policy
                 </p>
-                <p>Command Desk: command@sainikos.local</p>
+                <p>Requests are persisted directly to the Command Operations database.</p>
                 <p>
                   Authorized Operators:{" "}
                   <Link to={portalTarget} className="font-semibold underline underline-offset-4">
@@ -121,7 +130,7 @@ export const ContactPage: React.FC = () => {
                   Operational Evaluation Form
                 </h3>
 
-                {submittedRef && (
+                {submittedResult && (
                   <div
                     role="status"
                     aria-live="polite"
@@ -130,11 +139,10 @@ export const ContactPage: React.FC = () => {
                     <CheckCircle2 className="mt-0.5 h-4 w-4 shrink-0 text-[#526B45]" />
                     <div>
                       <p className="font-semibold">
-                        Request Logged — Reference {submittedRef}
+                        Request Persisted — Reference {submittedResult.reference_id}
                       </p>
                       <p className="mt-1 text-xs text-[#3D433C]">
-                        Your evaluation request has been recorded. Authorized operators may
-                        proceed directly to the Command Portal.
+                        {submittedResult.message}
                       </p>
                     </div>
                   </div>
@@ -274,9 +282,11 @@ export const ContactPage: React.FC = () => {
                 <div className="mt-6">
                   <button
                     type="submit"
-                    className="inline-flex min-h-[44px] items-center gap-2 bg-[#101311] px-6 py-3 font-mono-tech text-xs font-semibold uppercase tracking-wider text-[#EAEAE4] transition hover:bg-[#3F4A32]"
+                    disabled={submitting}
+                    className="inline-flex min-h-[44px] items-center gap-2 bg-[#101311] px-6 py-3 font-mono-tech text-xs font-semibold uppercase tracking-wider text-[#EAEAE4] transition hover:bg-[#3F4A32] disabled:opacity-60"
                   >
-                    Submit Evaluation Request <ArrowRight className="h-3.5 w-3.5" />
+                    {submitting ? "Submitting..." : "Submit Evaluation Request"}{" "}
+                    <ArrowRight className="h-3.5 w-3.5" />
                   </button>
                 </div>
               </form>

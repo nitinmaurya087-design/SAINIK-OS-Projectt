@@ -242,7 +242,7 @@ def security_overview(
             "X-Content-Type-Options: nosniff",
             "X-Frame-Options: DENY",
             "Referrer-Policy: strict-origin-when-cross-origin",
-            "Permissions-Policy: camera=(self), microphone=(self), geolocation=()",
+            "Permissions-Policy: camera=(self), microphone=(self), geolocation=(self)",
         ],
         "login_events": [
             {

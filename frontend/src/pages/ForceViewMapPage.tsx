@@ -627,6 +627,40 @@ export const ForceViewMapPage: React.FC = () => {
     });
   };
 
+  const handleLocateMe = () => {
+    if (typeof navigator === "undefined" || !("geolocation" in navigator)) {
+      pushToast({
+        title: "GPS Unavailable",
+        message: "Browser geolocation API is not supported on this device.",
+        variant: "warning",
+      });
+      return;
+    }
+    navigator.geolocation.getCurrentPosition(
+      (pos) => {
+        const { latitude, longitude } = pos.coords;
+        mapRef.current?.flyTo({
+          center: [longitude, latitude],
+          zoom: 13.5,
+          essential: true,
+        });
+        pushToast({
+          title: "Device GPS Fix",
+          message: `Centered at ${latitude.toFixed(4)}, ${longitude.toFixed(4)}`,
+          variant: "info",
+        });
+      },
+      (err) => {
+        pushToast({
+          title: "GPS Permission / Fix Failed",
+          message: err.message || "Location permission denied or unavailable.",
+          variant: "warning",
+        });
+      },
+      { enableHighAccuracy: true, timeout: 8000 }
+    );
+  };
+
   const handleIndiaJump = (label: string) => {
     setSelectedRegion(label);
     const target = INDIA_LOCATIONS.find((l) => l.label === label);
@@ -981,6 +1015,15 @@ export const ForceViewMapPage: React.FC = () => {
               >
                 <RotateCcw className="h-3.5 w-3.5 text-[#79845A]" />
                 Center
+              </button>
+              <button
+                type="button"
+                onClick={handleLocateMe}
+                className="inline-flex items-center gap-1 rounded border border-[#344238] bg-[#202C24] px-2 py-1 text-[11px] text-[#E7EBDD]"
+                title="Center on device GPS (requires browser permission)"
+              >
+                <Navigation className="h-3.5 w-3.5 text-[#79845A]" />
+                Locate
               </button>
             </>
           )}
