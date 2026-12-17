@@ -141,6 +141,109 @@ def test_contact_notification_smtp_provider_hook(monkeypatch):
     assert "SNK-REQ-TESTSMTP" in sent_messages[0]["Subject"]
 
 
+def test_public_contact_smtp_configured_and_failure_endpoint_regression(client, monkeypatch, caplog):
+    import logging
+    import smtplib
+
+    # Clear rate limit bucket for testclient IP
+    from app.main import _contact_attempts
+    _contact_attempts.clear()
+
+    # 1. Configured and succeeding SMTP via POST /public/contact
+    sent_messages = []
+
+    class SuccessSMTP:
+        def __init__(self, host, port, timeout=8):
+            pass
+
+        def __enter__(self):
+            return self
+
+        def __exit__(self, *args):
+            return False
+
+        def starttls(self):
+            pass
+
+        def login(self, user, pwd):
+            pass
+
+        def send_message(self, msg):
+            sent_messages.append(msg)
+
+    monkeypatch.setattr(smtplib, "SMTP", SuccessSMTP)
+    monkeypatch.setattr(settings, "SMTP_HOST", "smtp.example.test")
+    monkeypatch.setattr(settings, "SMTP_PORT", 587)
+    monkeypatch.setattr(settings, "SMTP_USER", "notifier@example.test")
+    monkeypatch.setattr(settings, "SMTP_PASSWORD", "super-secret-smtp-pass")
+    monkeypatch.setattr(settings, "SMTP_FROM", "noreply@example.test")
+    monkeypatch.setattr(settings, "CONTACT_NOTIFY_TO", "cmd@example.test")
+    monkeypatch.setattr(settings, "SMTP_USE_TLS", True)
+
+    ok_res = client.post(
+        "/public/contact",
+        json={
+            "full_name": "Capt. Priya Nair",
+            "email": "priya.nair@example.test",
+            "organization": "Southern Signals",
+            "mission_scope": "Field Ops",
+            "message": "Requesting evaluation of offline sync capabilities.",
+        },
+    )
+    assert ok_res.status_code == 201
+    ok_body = ok_res.json()
+    assert ok_body["persisted"] is True
+    assert ok_body["email_delivery_configured"] is True
+    assert ok_body["email_sent"] is True
+    assert ok_body["email_status"] == "sent"
+    assert len(sent_messages) == 1
+
+    # 2. Failing SMTP must still persist request, report failed delivery, and never leak secrets/PII
+    class FailingSMTP:
+        def __init__(self, host, port, timeout=8):
+            pass
+
+        def __enter__(self):
+            return self
+
+        def __exit__(self, *args):
+            return False
+
+        def starttls(self):
+            pass
+
+        def login(self, user, pwd):
+            raise smtplib.SMTPAuthenticationError(535, b"Invalid credentials")
+
+        def send_message(self, msg):
+            pass
+
+    monkeypatch.setattr(smtplib, "SMTP", FailingSMTP)
+    with caplog.at_level(logging.WARNING, logger="sainik_os"):
+        fail_res = client.post(
+            "/public/contact",
+            json={
+                "full_name": "Maj. Rohan Deshmukh",
+                "email": "rohan.deshmukh@example.test",
+                "organization": "Eastern Corps",
+                "mission_scope": "Security Audit",
+                "message": "Testing SMTP failure handling without secret leaks.",
+            },
+        )
+    assert fail_res.status_code == 201
+    fail_body = fail_res.json()
+    assert fail_body["persisted"] is True
+    assert fail_body["email_delivery_configured"] is True
+    assert fail_body["email_sent"] is False
+    assert fail_body["email_status"] == "failed"
+    assert "failed" in fail_body["message"].lower()
+
+    log_text = caplog.text
+    assert "super-secret-smtp-pass" not in log_text
+    assert "rohan.deshmukh@example.test" not in log_text
+    assert "SMTPAuthenticationError" in log_text
+
+
 def test_security_diagnostics_rbac_and_metrics(client):
     assert client.get("/security/diagnostics").status_code == 401
     tech_headers = _headers(client, "technician", "Tech@123")
