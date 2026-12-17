@@ -1,0 +1,12 @@
+=== LIVE PRODUCTION READ-ONLY PREFLIGHT ===
+Backend /health:
+{"status":"ok","service":"sainik-os-api","database":"connected","uploads_writable":true}
+HTTP_STATUS=200
+Backend /reports/summary (unauthenticated 401 check):
+HTTP_STATUS=401
+Frontend /:
+HTTP/2 200 
+accept-ranges: bytes
+access-control-allow-origin: *
+age: 60257
+cache-control: public, max-age=0, must-revalidate

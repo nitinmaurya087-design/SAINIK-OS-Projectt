@@ -13,7 +13,7 @@
 
 ## 2. Offline & Field Capabilities
 
-- **Offline Application Shell** — **IMPLEMENTED / TESTED**: App shell and `ThreeTacticalViewer` precached by Workbox (`11 entries, 2690.70 KiB`).
+- **Offline Application Shell** — **IMPLEMENTED / TESTED**: App shell, lazy-loaded route chunks, and `ThreeTacticalViewer` precached by Workbox (`47 entries, 2680.09 KiB`).
 - **Offline Field Operations (`/field`)** — **IMPLEMENTED / TESTED**: Offline fault creation, IndexedDB persistence across reloads, automatic FIFO reconnect sync, and duplicate prevention via `op_id`.
 - **Offline Map Functionality (`/map`)** — **IMPLEMENTED / TESTED**: Locally cached assets and AOIs remain visible offline; Three.js 3D Mesh remains available offline; online OSM/Satellite/Terrain tiles require network connectivity.
 - **Offline Cesium 3D Functionality** — **DESIGN LIMITATION (NOT OFFLINE)**: CesiumJS static assets and external imagery providers (`openstreetmap.org`, `arcgisonline.com`, `opentopomap.org`) require internet access and are excluded from PWA precache.

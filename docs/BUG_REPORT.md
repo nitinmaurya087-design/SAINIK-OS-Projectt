@@ -35,8 +35,8 @@
 ## 2. Known Issues & Design Limitations
 
 - **ISSUE-PWA-01 (Low / Design Limitation)**: CesiumJS (`cesium/**`, `CesiumGlobeViewer-*`, ~11.5 MB) is intentionally excluded from Workbox precaching, and 2D/3D map imagery tiles require internet connectivity. Three.js 3D Mesh (`ThreeTacticalViewer-*`) is precached for offline use (`129338b`).
-- **ISSUE-AUTH-01 (Low)**: `backend/app/schemas.py` and `backend/app/config.py` emit Pydantic/Starlette deprecation warnings in `pytest` output; non-blocking.
-- **ISSUE-BUNDLE-01 (Low)**: `vite build` warns on large JS chunks (`index-*.js` 2.6 MB, `CesiumGlobeViewer-*.js` 4.25 MB); lazy-loading is already used for 3D viewers.
+- **ISSUE-AUTH-01 (Resolved for App Code / Upstream Remaining)**: App-level Pydantic (`Field(..., ne=0)` -> `@field_validator`), Starlette (`HTTP_422_UNPROCESSABLE_ENTITY` -> `HTTP_422_UNPROCESSABLE_CONTENT`), and PyJWT (`InsecureKeyLengthWarning` in test key) warnings were resolved in `b7f4131`. Only the upstream `fastapi/testclient.py` `httpx2` warning remains.
+- **ISSUE-BUNDLE-01 (Mitigated)**: Route-level `React.lazy` + `Suspense` and `manualChunks` in `07e302b` reduced the main `index-*.js` entry chunk from `2,636.54 kB` to `242.48 kB` (`78.49 kB` gzip). `vendor-maplibre` (`949.47 kB`), `vendor-three` (`505.80 kB`), and `CesiumGlobeViewer` (`4,254.52 kB`) load only on `/map`.
 
 ## 3. External Verification Required
 

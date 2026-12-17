@@ -5,7 +5,7 @@ stderr | src/test/reports.test.tsx > ReportsPage RBAC & Exports > shows audit lo
 ⚠️ React Router Future Flag Warning: React Router will begin wrapping state updates in `React.startTransition` in v7. You can use the `v7_startTransition` future flag to opt-in early. For more information, see https://reactrouter.com/v6/upgrading/future#v7_starttransition.
 ⚠️ React Router Future Flag Warning: Relative route resolution within Splat routes is changing in v7. You can use the `v7_relativeSplatPath` future flag to opt-in early. For more information, see https://reactrouter.com/v6/upgrading/future#v7_relativesplatpath.
 
-stderr | src/test/field_devices.test.tsx > FieldReportPage QR & Voice Fallbacks > parses pasted QR JSON payload and handles invalid QR code gracefully
+stderr | src/test/inventory.test.tsx > Inventory & Maintenance UI > shows low-stock warning and enforces commander-only actions on InventoryPage
 ⚠️ React Router Future Flag Warning: React Router will begin wrapping state updates in `React.startTransition` in v7. You can use the `v7_startTransition` future flag to opt-in early. For more information, see https://reactrouter.com/v6/upgrading/future#v7_starttransition.
 ⚠️ React Router Future Flag Warning: Relative route resolution within Splat routes is changing in v7. You can use the `v7_relativeSplatPath` future flag to opt-in early. For more information, see https://reactrouter.com/v6/upgrading/future#v7_relativesplatpath.
 
@@ -13,25 +13,14 @@ stderr | src/test/intelligence.test.tsx > Intelligence Steps 1-5 UI > evaluates 
 ⚠️ React Router Future Flag Warning: React Router will begin wrapping state updates in `React.startTransition` in v7. You can use the `v7_startTransition` future flag to opt-in early. For more information, see https://reactrouter.com/v6/upgrading/future#v7_starttransition.
 ⚠️ React Router Future Flag Warning: Relative route resolution within Splat routes is changing in v7. You can use the `v7_relativeSplatPath` future flag to opt-in early. For more information, see https://reactrouter.com/v6/upgrading/future#v7_relativesplatpath.
 
-stderr | src/test/gis_3d.test.tsx > ForceView GIS 2D/3D & AOI Integration > renders AOI drawer, analyzes AOI, and switches between 2D, 3D Globe, and 3D Mesh
+stderr | src/test/field_devices.test.tsx > FieldReportPage QR & Voice Fallbacks > parses pasted QR JSON payload and handles invalid QR code gracefully
 ⚠️ React Router Future Flag Warning: React Router will begin wrapping state updates in `React.startTransition` in v7. You can use the `v7_startTransition` future flag to opt-in early. For more information, see https://reactrouter.com/v6/upgrading/future#v7_starttransition.
 ⚠️ React Router Future Flag Warning: Relative route resolution within Splat routes is changing in v7. You can use the `v7_relativeSplatPath` future flag to opt-in early. For more information, see https://reactrouter.com/v6/upgrading/future#v7_relativesplatpath.
 
 stderr | src/test/gis_3d.test.tsx > ForceView GIS 2D/3D & AOI Integration > renders AOI drawer, analyzes AOI, and switches between 2D, 3D Globe, and 3D Mesh
-Error: Error: connect ECONNREFUSED 127.0.0.1:8000
-    at Object.dispatchError (/Users/nitinmaurya/Desktop/SAINIK OS project/frontend/node_modules/jsdom/lib/jsdom/living/xhr/xhr-utils.js:63:19)
-    at Request.<anonymous> (/Users/nitinmaurya/Desktop/SAINIK OS project/frontend/node_modules/jsdom/lib/jsdom/living/xhr/XMLHttpRequest-impl.js:655:18)
-    at Request.emit (node:events:521:24)
-    at ClientRequest.<anonymous> (/Users/nitinmaurya/Desktop/SAINIK OS project/frontend/node_modules/jsdom/lib/jsdom/living/helpers/http-request.js:127:14)
-    at ClientRequest.emit (node:events:509:28)
-    at emitErrorEvent (node:_http_client:112:11)
-    at Socket.socketErrorListener (node:_http_client:745:5)
-    at Socket.emit (node:events:509:28)
-    at emitErrorNT (node:internal/streams/destroy:170:8)
-    at emitErrorCloseNT (node:internal/streams/destroy:129:3) undefined
+⚠️ React Router Future Flag Warning: React Router will begin wrapping state updates in `React.startTransition` in v7. You can use the `v7_startTransition` future flag to opt-in early. For more information, see https://reactrouter.com/v6/upgrading/future#v7_starttransition.
+⚠️ React Router Future Flag Warning: Relative route resolution within Splat routes is changing in v7. You can use the `v7_relativeSplatPath` future flag to opt-in early. For more information, see https://reactrouter.com/v6/upgrading/future#v7_relativesplatpath.
 
- ✓ src/test/reports.test.tsx (2 tests) 165ms
- ✓ src/test/intelligence.test.tsx (4 tests) 161ms
 stderr | src/test/sync.test.tsx > Offline-First Sync Engine & IndexedDB > retries on network failure with exponential backoff
 Error: Error: connect ECONNREFUSED 127.0.0.1:8000
     at Object.dispatchError (/Users/nitinmaurya/Desktop/SAINIK OS project/frontend/node_modules/jsdom/lib/jsdom/living/xhr/xhr-utils.js:63:19)
@@ -45,13 +34,8 @@ Error: Error: connect ECONNREFUSED 127.0.0.1:8000
     at Socket.socketErrorListener (node:_http_client:745:5)
     at Socket.emit (node:events:509:28) undefined
 
-stderr | src/test/sync.test.tsx > Offline-First Sync Engine & IndexedDB > displays OFFLINE badge and saves report as PENDING in FieldReportPage
-⚠️ React Router Future Flag Warning: React Router will begin wrapping state updates in `React.startTransition` in v7. You can use the `v7_startTransition` future flag to opt-in early. For more information, see https://reactrouter.com/v6/upgrading/future#v7_starttransition.
-⚠️ React Router Future Flag Warning: Relative route resolution within Splat routes is changing in v7. You can use the `v7_relativeSplatPath` future flag to opt-in early. For more information, see https://reactrouter.com/v6/upgrading/future#v7_relativesplatpath.
-
- ✓ src/test/sync.test.tsx (9 tests) 441ms
- ✓ src/test/field_devices.test.tsx (6 tests) 475ms
-stderr | src/test/gis_3d.test.tsx > ForceView GIS 2D/3D & AOI Integration > [SIMULATED] handles mocked geolocation success and permission/timeout failures without fake coordinates
+ ✓ src/test/reports.test.tsx (2 tests) 212ms
+stderr | src/test/gis_3d.test.tsx > ForceView GIS 2D/3D & AOI Integration > renders AOI drawer, analyzes AOI, and switches between 2D, 3D Globe, and 3D Mesh
 Error: Error: connect ECONNREFUSED 127.0.0.1:8000
     at Object.dispatchError (/Users/nitinmaurya/Desktop/SAINIK OS project/frontend/node_modules/jsdom/lib/jsdom/living/xhr/xhr-utils.js:63:19)
     at Request.<anonymous> (/Users/nitinmaurya/Desktop/SAINIK OS project/frontend/node_modules/jsdom/lib/jsdom/living/xhr/XMLHttpRequest-impl.js:655:18)
@@ -64,13 +48,7 @@ Error: Error: connect ECONNREFUSED 127.0.0.1:8000
     at emitErrorNT (node:internal/streams/destroy:170:8)
     at emitErrorCloseNT (node:internal/streams/destroy:129:3) undefined
 
- ✓ src/test/gis_3d.test.tsx (2 tests) 1271ms
-   ✓ ForceView GIS 2D/3D & AOI Integration > renders AOI drawer, analyzes AOI, and switches between 2D, 3D Globe, and 3D Mesh 310ms
-   ✓ ForceView GIS 2D/3D & AOI Integration > [SIMULATED] handles mocked geolocation success and permission/timeout failures without fake coordinates 960ms
-stderr | src/test/inventory.test.tsx > Inventory & Maintenance UI > shows low-stock warning and enforces commander-only actions on InventoryPage
-⚠️ React Router Future Flag Warning: React Router will begin wrapping state updates in `React.startTransition` in v7. You can use the `v7_startTransition` future flag to opt-in early. For more information, see https://reactrouter.com/v6/upgrading/future#v7_starttransition.
-⚠️ React Router Future Flag Warning: Relative route resolution within Splat routes is changing in v7. You can use the `v7_relativeSplatPath` future flag to opt-in early. For more information, see https://reactrouter.com/v6/upgrading/future#v7_relativesplatpath.
-
+ ✓ src/test/intelligence.test.tsx (4 tests) 218ms
 stderr | src/test/inventory.test.tsx > Inventory & Maintenance UI > shows low-stock warning and enforces commander-only actions on InventoryPage
 Error: Error: connect ECONNREFUSED 127.0.0.1:8000
     at Object.dispatchError (/Users/nitinmaurya/Desktop/SAINIK OS project/frontend/node_modules/jsdom/lib/jsdom/living/xhr/xhr-utils.js:63:19)
@@ -95,12 +73,17 @@ Error: Error: connect ECONNREFUSED 127.0.0.1:8000
     at emitErrorNT (node:internal/streams/destroy:170:8)
     at emitErrorCloseNT (node:internal/streams/destroy:129:3) undefined
 
- ✓ src/test/inventory.test.tsx (2 tests) 269ms
 stderr | src/test/app.test.tsx > SAINIK OS Frontend > redirects unauthenticated user to /login via ProtectedRoute
 ⚠️ React Router Future Flag Warning: React Router will begin wrapping state updates in `React.startTransition` in v7. You can use the `v7_startTransition` future flag to opt-in early. For more information, see https://reactrouter.com/v6/upgrading/future#v7_starttransition.
 ⚠️ React Router Future Flag Warning: Relative route resolution within Splat routes is changing in v7. You can use the `v7_relativeSplatPath` future flag to opt-in early. For more information, see https://reactrouter.com/v6/upgrading/future#v7_relativesplatpath.
 
-stderr | src/test/app.test.tsx > SAINIK OS Frontend > shows error alert on invalid login
+stderr | src/test/sync.test.tsx > Offline-First Sync Engine & IndexedDB > displays OFFLINE badge and saves report as PENDING in FieldReportPage
+⚠️ React Router Future Flag Warning: React Router will begin wrapping state updates in `React.startTransition` in v7. You can use the `v7_startTransition` future flag to opt-in early. For more information, see https://reactrouter.com/v6/upgrading/future#v7_starttransition.
+⚠️ React Router Future Flag Warning: Relative route resolution within Splat routes is changing in v7. You can use the `v7_relativeSplatPath` future flag to opt-in early. For more information, see https://reactrouter.com/v6/upgrading/future#v7_relativesplatpath.
+
+ ✓ src/test/inventory.test.tsx (2 tests) 340ms
+   ✓ Inventory & Maintenance UI > shows low-stock warning and enforces commander-only actions on InventoryPage 323ms
+stderr | src/test/app.test.tsx > SAINIK OS Frontend > renders Commander Dashboard KPIs from API
 Error: Error: connect ECONNREFUSED 127.0.0.1:8000
     at Object.dispatchError (/Users/nitinmaurya/Desktop/SAINIK OS project/frontend/node_modules/jsdom/lib/jsdom/living/xhr/xhr-utils.js:63:19)
     at Request.<anonymous> (/Users/nitinmaurya/Desktop/SAINIK OS project/frontend/node_modules/jsdom/lib/jsdom/living/xhr/XMLHttpRequest-impl.js:655:18)
@@ -130,12 +113,30 @@ The width(0) and height(0) of chart should be greater than 0,
        or add a minWidth(0) or minHeight(undefined) or use aspect(undefined) to control the
        height and width.
 
- ✓ src/test/app.test.tsx (6 tests) 515ms
+ ✓ src/test/sync.test.tsx (9 tests) 392ms
+ ✓ src/test/field_devices.test.tsx (6 tests) 568ms
+ ✓ src/test/app.test.tsx (6 tests) 626ms
+stderr | src/test/gis_3d.test.tsx > ForceView GIS 2D/3D & AOI Integration > [SIMULATED] handles mocked geolocation success and permission/timeout failures without fake coordinates
+Error: Error: connect ECONNREFUSED 127.0.0.1:8000
+    at Object.dispatchError (/Users/nitinmaurya/Desktop/SAINIK OS project/frontend/node_modules/jsdom/lib/jsdom/living/xhr/xhr-utils.js:63:19)
+    at Request.<anonymous> (/Users/nitinmaurya/Desktop/SAINIK OS project/frontend/node_modules/jsdom/lib/jsdom/living/xhr/XMLHttpRequest-impl.js:655:18)
+    at Request.emit (node:events:521:24)
+    at ClientRequest.<anonymous> (/Users/nitinmaurya/Desktop/SAINIK OS project/frontend/node_modules/jsdom/lib/jsdom/living/helpers/http-request.js:127:14)
+    at ClientRequest.emit (node:events:509:28)
+    at emitErrorEvent (node:_http_client:112:11)
+    at Socket.socketErrorListener (node:_http_client:745:5)
+    at Socket.emit (node:events:509:28)
+    at emitErrorNT (node:internal/streams/destroy:170:8)
+    at emitErrorCloseNT (node:internal/streams/destroy:129:3) undefined
+
+ ✓ src/test/gis_3d.test.tsx (2 tests) 1168ms
+   ✓ ForceView GIS 2D/3D & AOI Integration > renders AOI drawer, analyzes AOI, and switches between 2D, 3D Globe, and 3D Mesh 346ms
+   ✓ ForceView GIS 2D/3D & AOI Integration > [SIMULATED] handles mocked geolocation success and permission/timeout failures without fake coordinates 821ms
 
  Test Files  7 passed (7)
       Tests  31 passed (31)
-   Start at  10:26:46
-   Duration  4.30s (transform 884ms, setup 671ms, collect 7.38s, tests 3.30s, environment 3.02s, prepare 372ms)
+   Start at  10:47:44
+   Duration  39.73s (transform 2.66s, setup 675ms, collect 31.08s, tests 3.53s, environment 99.21s, prepare 125.60s)
 
 
 > sainik-os-frontend@0.1.0 build
@@ -147,25 +148,61 @@ transforming...
 rendering chunks...
 computing gzip size...
 dist/manifest.webmanifest                            0.38 kB
-dist/index.html                                      0.97 kB │ gzip:     0.54 kB
+dist/index.html                                      1.13 kB │ gzip:     0.58 kB
 dist/assets/CesiumGlobeViewer-DiICoYt9.css          24.33 kB │ gzip:     5.48 kB
 dist/assets/index-DeAggMSs.css                     103.08 kB │ gzip:    16.32 kB
-dist/assets/zoom-out-Brv25lYM.js                     0.84 kB │ gzip:     0.33 kB
+dist/assets/plus-Bd3m5Sjx.js                         0.32 kB │ gzip:     0.25 kB
+dist/assets/search-Ankbhnio.js                       0.34 kB │ gzip:     0.27 kB
+dist/assets/activity-ChqhTdZo.js                     0.40 kB │ gzip:     0.30 kB
+dist/assets/map-pin-DX2wnrRX.js                      0.42 kB │ gzip:     0.32 kB
+dist/assets/send-Bzg6hAXG.js                         0.46 kB │ gzip:     0.33 kB
+dist/assets/shield-check-Bn95n3_i.js                 0.49 kB │ gzip:     0.35 kB
+dist/assets/refresh-cw-CrJtPytu.js                   0.49 kB │ gzip:     0.33 kB
+dist/assets/pageCache-qOmfjksj.js                    0.58 kB │ gzip:     0.38 kB
+dist/assets/wifi-off-DLj2DGr1.js                     0.63 kB │ gzip:     0.38 kB
+dist/assets/qr-code-C_EyjExL.js                      0.82 kB │ gzip:     0.41 kB
+dist/assets/zoom-out-Dw5xp8VR.js                     0.84 kB │ gzip:     0.33 kB
+dist/assets/OfflineBanner-DnNxFaXb.js                0.88 kB │ gzip:     0.56 kB
+dist/assets/trash-2-DJ84Fq0_.js                      1.17 kB │ gzip:     0.49 kB
+dist/assets/PageHero-BYsg6HtR.js                     1.28 kB │ gzip:     0.61 kB
+dist/assets/GeospatialPage-DEFTmdyR.js               2.72 kB │ gzip:     1.40 kB
+dist/assets/IntelligencePage-BfK79BZP.js             2.86 kB │ gzip:     1.26 kB
+dist/assets/OperationsPage-C3cZALon.js               3.00 kB │ gzip:     1.52 kB
+dist/assets/AboutPage-DCdSfxGa.js                    3.11 kB │ gzip:     1.48 kB
+dist/assets/PlatformPage-Dr-TB_jN.js                 4.16 kB │ gzip:     1.94 kB
+dist/assets/SecurityOverviewPage-DE8Mq6rI.js         4.57 kB │ gzip:     1.67 kB
 dist/assets/workbox-window.prod.es5-BqEJf4Xk.js      5.71 kB │ gzip:     2.34 kB
-dist/assets/ThreeTacticalViewer-BxUlF8I7.js          5.84 kB │ gzip:     2.62 kB
-dist/assets/index-DC77Rjel.js                    2,636.54 kB │ gzip:   729.04 kB
-dist/assets/CesiumGlobeViewer-DUp4Q8bB.js        4,254.18 kB │ gzip: 1,148.12 kB
+dist/assets/MediaPage-CnPsDgVI.js                    5.91 kB │ gzip:     2.32 kB
+dist/assets/ThreeTacticalViewer-ZYyLYlEE.js          6.19 kB │ gzip:     2.80 kB
+dist/assets/AssistantPage-CpWca4BE.js                7.09 kB │ gzip:     2.44 kB
+dist/assets/ContactPage-C-yOCaEY.js                  7.35 kB │ gzip:     2.49 kB
+dist/assets/SecurityPage-DcNGgRxJ.js                 7.37 kB │ gzip:     2.32 kB
+dist/assets/MaintenancePage-tivrFaJs.js              8.23 kB │ gzip:     2.59 kB
+dist/assets/ReadinessPlannerPage-CCyRMsXx.js         8.74 kB │ gzip:     2.82 kB
+dist/assets/FaultsPage-DNJnrg2D.js                   9.91 kB │ gzip:     2.96 kB
+dist/assets/ReportsPage-DDsNEx-7.js                 12.16 kB │ gzip:     3.11 kB
+dist/assets/DashboardPage-DYyfLqKO.js               14.57 kB │ gzip:     3.80 kB
+dist/assets/InventoryPage-BM2HwWPm.js               24.76 kB │ gzip:     5.93 kB
+dist/assets/ForceViewMapPage-B2NH83j4.js            40.89 kB │ gzip:    11.33 kB
+dist/assets/AssetsPage-B8gPZ--I.js                  44.91 kB │ gzip:    14.60 kB
+dist/assets/FieldReportPage-MiG0LijY.js            164.05 kB │ gzip:    57.15 kB
+dist/assets/vendor-react-CkAf3nco.js               164.49 kB │ gzip:    53.67 kB
+dist/assets/index-DeRXodus.js                      242.48 kB │ gzip:    78.49 kB
+dist/assets/vendor-recharts-DVEtLNSt.js            378.29 kB │ gzip:   104.28 kB
+dist/assets/vendor-three-dBMa8ZvD.js               505.80 kB │ gzip:   128.56 kB
+dist/assets/vendor-maplibre-CIyEEfOL.js            949.47 kB │ gzip:   252.83 kB
+dist/assets/CesiumGlobeViewer-CfkqWtwY.js        4,254.52 kB │ gzip: 1,148.28 kB
 
 (!) Some chunks are larger than 500 kB after minification. Consider:
 - Using dynamic import() to code-split the application
 - Use build.rollupOptions.output.manualChunks to improve chunking: https://rollupjs.org/configuration-options/#output-manualchunks
 - Adjust chunk size limit for this warning via build.chunkSizeWarningLimit.
 [vite-plugin-static-copy] Copied 4 items.
-✓ built in 37.52s
+✓ built in 15.44s
 
 PWA v2.0.0
 mode      generateSW
-precache  11 entries (2690.70 KiB)
+precache  47 entries (2680.09 KiB)
 files generated
   dist/sw.js
   dist/workbox-f51bf729.js

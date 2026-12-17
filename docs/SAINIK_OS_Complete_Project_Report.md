@@ -27,13 +27,15 @@ SAINIK OS is an offline-first tactical asset management, geospatial situational 
 
 ## 4. Test Execution Summary
 
-- **Backend (`pytest -v`)**: 49 passed (`docs/qa-evidence/backend_pytest.txt`).
+- **Backend (`pytest -v`)**: 49 passed, 1 upstream warning (`docs/qa-evidence/backend_pytest.txt`).
 - **Frontend (`vitest run`)**: 32 passed across 7 test files (`docs/qa-evidence/frontend_vitest_and_build.txt`).
-- **TypeScript & Build (`tsc -b && vite build`)**: Passed; PWA precache 11 entries (`2690.70 KiB`).
-- **Playwright E2E (`e2e/full_qa.spec.ts`)**: 4 passed across Desktop (`1440x900`), Tablet (`768x1024`), Mobile (`390x844`), and offline sync (`docs/qa-evidence/playwright_full_qa.txt`).
-- **API Smoke & CRUD**: All checks passed (`docs/qa-evidence/api_verification.txt`).
+- **TypeScript & Build (`tsc -b && vite build`)**: Passed; main entry `index-*.js` reduced to `242.48 kB` (`78.49 kB` gzip); PWA precache 47 entries (`2680.09 KiB`).
+- **Playwright E2E (`e2e/full_qa.spec.ts`)**: 4 passed in `10.4s` across Desktop (`1440×900`), Tablet (`768×1024`), Mobile (`390×844`), and offline sync (`docs/qa-evidence/playwright_full_qa.txt`).
+- **API Smoke & CRUD (Local)**: All checks passed (`docs/qa-evidence/api_verification.txt`).
+- **Live Production Read-Only Preflight**: Backend `/health` `200`, `/reports/summary` unauthenticated `401`, Frontend `/` `200` (`docs/qa-evidence/live_production_preflight.txt`).
 
-## 5. Deployment Status
+## 5. Deployment & External Verification Status
 
-- Local verification complete; **no automatic deployment was performed**.
-- Production deployment requires explicit approval, including running Alembic migration `6d9e3f1a2b4c` (`inventory_items.unit_name`) and setting `ENVIRONMENT=production` with a >= 32-character `SECRET_KEY` on Render.
+- **Local verification complete**; latest commits (`cafd3b8`..`07e302b`) are on local `main` and **not yet pushed/deployed**.
+- **PENDING (Owner Action Required)**: Neon backup branch creation, Alembic migration `6d9e3f1a2b4c` (`inventory_items.unit_name`), Render `ENVIRONMENT=production` + `SECRET_KEY` check & deploy, and Vercel deploy.
+- **NOT VERIFIED - external**: Real SMTP inbox delivery, physical QR camera scan, and real Android GPS.

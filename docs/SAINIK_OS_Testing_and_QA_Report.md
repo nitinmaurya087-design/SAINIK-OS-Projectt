@@ -5,7 +5,7 @@ All test evidence is saved under `docs/qa-evidence/`.
 ## 1. Backend Test Suite (`pytest`)
 
 - **Command**: `cd backend && .venv/bin/pytest -v`
-- **Result**: **TESTED — PASS** (`49 passed, 4 warnings in 14.36s`)
+- **Result**: **TESTED — PASS** (`49 passed, 1 warning in 13.84s` — only upstream `fastapi/testclient.py` `httpx2` warning)
 - **Evidence**: `docs/qa-evidence/backend_pytest.txt`
 - **Coverage Highlights**:
   - `test_production_jwt_secret_validation_and_auth_regression`: Production missing/weak/default `SECRET_KEY` rejection, dev default behaviour, valid JWT auth, invalid JWT rejection.
@@ -15,7 +15,7 @@ All test evidence is saved under `docs/qa-evidence/`.
 ## 2. Frontend Unit & Build Suite (`vitest`, `tsc -b`, `vite build`)
 
 - **Command**: `cd frontend && npx vitest run && npm run build`
-- **Result**: **TESTED — PASS** (7 test files, 32 tests passed; `tsc -b` & `vite build` exited 0; PWA precache 11 entries, `2690.70 KiB`)
+- **Result**: **TESTED — PASS** (7 test files, 32 tests passed; `tsc -b` & `vite build` exited 0; `index-*.js` `242.48 kB`; PWA precache 47 entries, `2680.09 KiB`)
 - **Evidence**: `docs/qa-evidence/frontend_vitest_and_build.txt`
 - **Coverage Highlights**:
   - `field_devices.test.tsx` (6 tests, **SIMULATED** camera/QR): Valid/invalid/malformed QR JSON, missing `sig`, missing asset, `NotAllowedError`, `NotFoundError`, stream track cleanup on close/unmount.
@@ -24,7 +24,7 @@ All test evidence is saved under `docs/qa-evidence/`.
 ## 3. Playwright Browser E2E Suite
 
 - **Command**: `cd frontend && npx playwright test e2e/full_qa.spec.ts --reporter=list`
-- **Result**: **TESTED — PASS** (`4 passed in 12.3s`)
+- **Result**: **TESTED — PASS** (`4 passed in 10.4s`)
 - **Evidence**: `docs/qa-evidence/playwright_full_qa.txt`
 - **Viewports Verified**:
   - **Desktop (`1440×900`)**: PASS — Unauthorized redirect, invalid login `401`, Commander login, all 11 protected routes, zero horizontal overflow, zero page/5xx/unexpected console errors, public contact validation, logout.
