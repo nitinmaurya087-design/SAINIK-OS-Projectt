@@ -79,12 +79,12 @@ def plan_resource_readiness(
 ):
     if any(v < 0 or v > 100 for v in payload.requirements.values()):
         raise HTTPException(
-            status_code=status.HTTP_422_UNPROCESSABLE_ENTITY,
+            status_code=status.HTTP_422_UNPROCESSABLE_CONTENT,
             detail="Requested asset counts must be between 0 and 100",
         )
     if sum(payload.requirements.values()) <= 0:
         raise HTTPException(
-            status_code=status.HTTP_422_UNPROCESSABLE_ENTITY,
+            status_code=status.HTTP_422_UNPROCESSABLE_CONTENT,
             detail="Request at least one asset in requirements",
         )
     return create_resource_readiness_plan(

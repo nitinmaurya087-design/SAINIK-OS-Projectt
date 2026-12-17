@@ -74,7 +74,7 @@ def test_jwt_validation_malformed_expired_and_role_escalation(client):
             "role": "commander",
             "exp": datetime.now(timezone.utc) + timedelta(minutes=30),
         },
-        "wrong-secret-key",
+        "wrong-secret-key-for-forged-jwt-test",
         algorithm=settings.ALGORITHM,
     )
     forged_res = client.get("/security/overview", headers={"Authorization": f"Bearer {forged}"})

@@ -1,6 +1,6 @@
 from datetime import datetime
 from typing import Any, Literal, Optional
-from pydantic import BaseModel, Field
+from pydantic import BaseModel, Field, field_validator
 
 
 AssetStatus = Literal["operational", "faulty", "maintenance"]
@@ -182,8 +182,15 @@ class InventoryItemOut(InventoryItemBase):
 
 
 class StockAdjustRequest(BaseModel):
-    quantity_delta: int = Field(..., ne=0)
+    quantity_delta: int = Field(...)
     notes: str = Field(default="", max_length=256)
+
+    @field_validator("quantity_delta")
+    @classmethod
+    def _non_zero_delta(cls, v: int) -> int:
+        if v == 0:
+            raise ValueError("quantity_delta must not be zero")
+        return v
 
 
 class PartActionRequest(BaseModel):

@@ -817,7 +817,7 @@ def submit_public_contact(
     clean_email = payload.email.strip()
     clean_message = payload.message.strip()
     if "@" not in clean_email or "." not in clean_email.split("@")[-1]:
-        raise HTTPException(status_code=status.HTTP_422_UNPROCESSABLE_ENTITY, detail="Invalid email address")
+        raise HTTPException(status_code=status.HTTP_422_UNPROCESSABLE_CONTENT, detail="Invalid email address")
 
     client_ip = request.client.host if request.client else "unknown"
     now_ts = time.time()
