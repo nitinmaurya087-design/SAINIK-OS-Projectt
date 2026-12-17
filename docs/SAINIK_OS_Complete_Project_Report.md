@@ -36,6 +36,11 @@ SAINIK OS is an offline-first tactical asset management, geospatial situational 
 
 ## 5. Deployment & External Verification Status
 
-- **Local verification complete**; latest commits (`cafd3b8`..`07e302b`) are on local `main` and **not yet pushed/deployed**.
-- **PENDING (Owner Action Required)**: Neon backup branch creation, Alembic migration `6d9e3f1a2b4c` (`inventory_items.unit_name`), Render `ENVIRONMENT=production` + `SECRET_KEY` check & deploy, and Vercel deploy.
-- **NOT VERIFIED - external**: Real SMTP inbox delivery, physical QR camera scan, and real Android GPS.
+- **PRODUCTION-VERIFIED (Backend & Frontend)**:
+  - **GitHub `origin/main`**: `5cb233bfc4598c64943f39e3e62c830b74a2ed36` (`5cb233b` pushed; docs update following).
+  - **Neon Backup**: `backup-pre-6d9e3f1a2b4c` (`br-silent-bonus-beyqzqhm`, parent: `production` `br-old-recipe-be4htp2e`, created `2026-12-17 14:44:15`).
+  - **Neon Migration**: `alembic_version = 6d9e3f1a2b4c`; `inventory_items.unit_name` (`character varying`, `nullable=YES`); row counts preserved (`users=3`, `assets=20`, `faults=23`, `inventory_items=8`).
+  - **Render Backend**: `dep-dchqgfrl550s73fnn77g` (`Deploy succeeded | Live`, `2026-12-17 14:47:40 IST`, `https://sainik-os-api.onrender.com`).
+  - **Vercel Frontend**: `dpl_4sKrWEhWgC1N7eWSRczGoaVQEURr` (`Ready`, `2026-12-17 14:45:44 IST`, `https://sainik-os-frontend.vercel.app`).
+  - **Live Production QA**: API QA passed (`docs/qa-evidence/live_production_api_qa.txt`); Playwright 3-viewport E2E passed (`3 passed in 51.7s`, `docs/qa-evidence/live_production_playwright.txt`).
+- **EXTERNAL PENDING**: Real SMTP inbox delivery (Render `SMTP_*` env vars not configured), physical QR camera scan, and real Android GPS.

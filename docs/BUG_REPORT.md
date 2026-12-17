@@ -38,8 +38,8 @@
 - **ISSUE-AUTH-01 (Resolved for App Code / Upstream Remaining)**: App-level Pydantic (`Field(..., ne=0)` -> `@field_validator`), Starlette (`HTTP_422_UNPROCESSABLE_ENTITY` -> `HTTP_422_UNPROCESSABLE_CONTENT`), and PyJWT (`InsecureKeyLengthWarning` in test key) warnings were resolved in `b7f4131`. Only the upstream `fastapi/testclient.py` `httpx2` warning remains.
 - **ISSUE-BUNDLE-01 (Mitigated)**: Route-level `React.lazy` + `Suspense` and `manualChunks` in `07e302b` reduced the main `index-*.js` entry chunk from `2,636.54 kB` to `242.48 kB` (`78.49 kB` gzip). `vendor-maplibre` (`949.47 kB`), `vendor-three` (`505.80 kB`), and `CesiumGlobeViewer` (`4,254.52 kB`) load only on `/map`.
 
-## 3. External Verification Required
+## 3. External Verification Required (EXTERNAL PENDING)
 
-- **SMTP Inbox Delivery**: **NOT VERIFIED - external** (mocked SMTP tested in `cef279c`; live inbox delivery requires configured Render SMTP credentials).
-- **Physical QR Camera Scan**: **NOT VERIFIED - external** (requires physical device camera).
-- **Real Android GPS**: **NOT VERIFIED - external** (requires physical Android device with precise location enabled).
+- **SMTP Inbox Delivery**: **EXTERNAL PENDING** (`SMTP_HOST`/`SMTP_USER`/`SMTP_PASSWORD`/`CONTACT_NOTIFY_TO` not configured on Render; mocked/simulated endpoint tests pass in `cef279c`).
+- **Physical QR Camera Scan**: **EXTERNAL PENDING** (requires physical device camera on `https://sainik-os-frontend.vercel.app/field`).
+- **Real Android GPS**: **EXTERNAL PENDING** (requires physical Android device with precise location on `https://sainik-os-frontend.vercel.app/map`).

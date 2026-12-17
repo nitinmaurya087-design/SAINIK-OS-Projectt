@@ -34,9 +34,9 @@ All test evidence is saved under `docs/qa-evidence/`.
 
 ## 4. API Verification
 
-- **Result**: **TESTED — PASS** (`ALL API CHECKS PASSED`)
-- **Evidence**: `docs/qa-evidence/api_verification.txt`
-- **Verified Endpoints**: `/health`, `/auth/login`, `/reports/summary` (401 unauth + 200 auth), `/security/diagnostics` (403 technician + 200 commander), Assets CRUD, Faults CRUD, Maintenance CRUD, Inventory CRUD, `/assistant/query`, `/reports/export/assets.csv`, `/reports/export/readiness.pdf`.
+- **Local API Verification**: **TESTED — PASS** (`ALL API CHECKS PASSED`, `docs/qa-evidence/api_verification.txt`).
+- **Live Production API Verification**: **PRODUCTION-VERIFIED — PASS** (`LIVE PRODUCTION API QA: ALL CHECKS PASSED`, `docs/qa-evidence/live_production_api_qa.txt`) — `/health`, `/auth/login`, `401` unauth/invalid JWT, `403` technician RBAC, `/security/diagnostics`, `/security/overview`, `/inventory`, `/reports/summary`, CSV/PDF exports, `/assistant/query`.
+- **Live Production Playwright E2E (3 Viewports)**: **PRODUCTION-VERIFIED — PASS** (`3 passed in 51.7s`, `docs/qa-evidence/live_production_playwright.txt`) across Desktop (`1440×900`), Tablet (`768×1024`), and Mobile (`390×844`) on `https://sainik-os-frontend.vercel.app`.
 
 ## 5. External Verification Status
 

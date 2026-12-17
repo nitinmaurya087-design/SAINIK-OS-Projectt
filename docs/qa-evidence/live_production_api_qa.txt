@@ -1,0 +1,16 @@
+=== LIVE PRODUCTION API QA ===
+GET /health -> 200 {"status":"ok","service":"sainik-os-api","database":"connected","uploads_writable":true}
+GET /reports/summary (unauth) -> 401
+GET /auth/me (invalid JWT) -> 401
+POST /auth/login (commander) -> 200
+POST /auth/login (technician) -> 200
+GET /security/diagnostics (technician 403) -> 403
+GET /security/diagnostics (commander) -> 200 db=connected email_cfg=False
+GET /security/overview (commander) -> 200 privacy_strict=False audit_valid=True
+GET /inventory (commander) -> 200 count=8 has_unit_name_field=True
+GET /reports/summary (commander) -> 200 assets=20 inv_items=8
+GET /reports/export/assets.csv -> 200 text/csv; charset=utf-8 bytes=2572
+GET /reports/export/inventory.csv -> 200 text/csv; charset=utf-8 bytes=1044
+GET /reports/export/readiness.pdf -> 200 application/pdf pdf_header=b'%PDF-1.4'
+POST /assistant/query -> 200 bytes=1183
+LIVE PRODUCTION API QA: ALL CHECKS PASSED

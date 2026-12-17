@@ -23,8 +23,12 @@
 - Optional SMTP variables (if outbound email notification is enabled):
   - `SMTP_HOST`, `SMTP_PORT`, `SMTP_USER`, `SMTP_PASSWORD`, `SMTP_FROM`, `CONTACT_NOTIFY_TO`, `SMTP_USE_TLS`
 
-## 3. Pending Deployment Requirements
+## 3. Production Deployment & Rollback Status
 
-- **Not yet deployed**: Local fixes are committed on `main` and require explicit approval before deploying.
-- **Database Migration**: Run `alembic upgrade head` (via Render `startCommand`) to apply revision `6d9e3f1a2b4c` adding nullable `inventory_items.unit_name`. Existing rows remain `NULL` (no invented unit ownership).
-- **Render Env Check**: Confirm `ENVIRONMENT=production` and an existing strong `SECRET_KEY` (>= 32 chars) are set before restarting the Render service.
+- **Backend (Render `sainik-os-api`)**: **PRODUCTION-VERIFIED** — Deployment `dep-dchqgfrl550s73fnn77g` (`Live`, `2026-12-17 14:47:40 IST`, commit `5cb233b`), `ENVIRONMENT=production` & `SECRET_KEY` active, Alembic revision `6d9e3f1a2b4c` applied.
+- **Frontend (Vercel `sainik-os-frontend`)**: **PRODUCTION-VERIFIED** — Deployment `dpl_4sKrWEhWgC1N7eWSRczGoaVQEURr` (`Ready`, `2026-12-17 14:45:44 IST`, `https://sainik-os-frontend.vercel.app`).
+- **Database (Neon `sainik-os`)**: **PRODUCTION-VERIFIED** — Backup branch `backup-pre-6d9e3f1a2b4c` (`br-silent-bonus-beyqzqhm`, parent `production` `br-old-recipe-be4htp2e`, `2026-12-17 14:44:15`); `alembic_version = 6d9e3f1a2b4c`; existing rows preserved (`users=3`, `assets=20`, `faults=23`, `inventory_items=8`).
+- **Rollback References**:
+  - **Vercel**: Redeploy/promote previous production deployment `dpl_CyNWrAA1zFCa4RjCAPbHsKRDvboQ`.
+  - **Render**: Redeploy previous commit `5782161` in Render Dashboard.
+  - **Neon**: Restore from backup branch `backup-pre-6d9e3f1a2b4c` (`br-silent-bonus-beyqzqhm`) if ever needed (`6d9e3f1a2b4c` is additive/nullable).
