@@ -5,7 +5,7 @@ from fastapi import APIRouter, Depends, HTTPException, Query, status
 from sqlalchemy import or_
 from sqlalchemy.orm import Session, joinedload
 
-from app.auth import get_current_user, require_commander
+from app.auth import get_allowed_units, get_current_user, require_commander
 from app.database import get_db
 from app.models import Asset, Fault, InventoryItem, MaintenanceRecord, StockMovement, User
 from app.schemas import (
@@ -66,10 +66,16 @@ def list_inventory(
     category: Optional[str] = Query(default=None),
     stock_level: Optional[str] = Query(default=None),  # all | low | out | healthy
     spare_parts_only: bool = Query(default=False),
+    unit_name: Optional[str] = Query(default=None),
     db: Session = Depends(get_db),
     current_user: User = Depends(get_current_user),
 ):
     query = db.query(InventoryItem)
+    allowed_units = get_allowed_units(db, current_user)
+    if allowed_units is not None:
+        query = query.filter(InventoryItem.unit_name.in_(allowed_units))
+    if unit_name and unit_name != "all":
+        query = query.filter(InventoryItem.unit_name == unit_name)
     if spare_parts_only:
         query = query.filter(InventoryItem.is_spare_part.is_(True))
     if search:
@@ -104,6 +110,9 @@ def list_all_movements(
     current_user: User = Depends(get_current_user),
 ):
     query = db.query(StockMovement).options(joinedload(StockMovement.item))
+    allowed_units = get_allowed_units(db, current_user)
+    if allowed_units is not None:
+        query = query.join(InventoryItem).filter(InventoryItem.unit_name.in_(allowed_units))
     if item_id is not None:
         query = query.filter(StockMovement.item_id == item_id)
     rows = query.order_by(StockMovement.created_at.desc()).limit(100).all()
@@ -119,6 +128,12 @@ def get_inventory_item(
     item = db.query(InventoryItem).filter(InventoryItem.id == item_id).first()
     if not item:
         raise HTTPException(status_code=status.HTTP_404_NOT_FOUND, detail="Inventory item not found")
+    allowed_units = get_allowed_units(db, current_user)
+    if allowed_units is not None and item.unit_name not in allowed_units:
+        raise HTTPException(
+            status_code=status.HTTP_403_FORBIDDEN,
+            detail="Unit-scoped privacy restricts access to this inventory item",
+        )
     return item
 
 

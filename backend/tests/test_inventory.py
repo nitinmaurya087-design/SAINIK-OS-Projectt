@@ -164,3 +164,109 @@ def test_fault_to_maintenance_to_readiness_workflow(client: TestClient):
     summary_end = client.get("/dashboard/summary", headers=cmd_hdr).json()
     assert summary_end["maintenance_backlog"] == summary_start["maintenance_backlog"]
     assert summary_end["operational_assets"] == summary_start["operational_assets"]
+
+
+def test_inventory_unit_scope_privacy_and_report_totals(client: TestClient, monkeypatch):
+    from app.config import settings
+    from app.database import SessionLocal
+    from app.models import User
+    from app.auth import hash_password
+
+    cmd_token = _login(client, "commander", "Commander@123")
+    cmd_hdr = {"Authorization": f"Bearer {cmd_token}"}
+
+    # Ensure a second-unit technician exists (Bravo Battery)
+    db = SessionLocal()
+    try:
+        bravo_user = db.query(User).filter(User.username == "tech_bravo").first()
+        if not bravo_user:
+            db.add(
+                User(
+                    username="tech_bravo",
+                    email="tech_bravo@sainikos.local",
+                    full_name="Cpl. Bravo Tech",
+                    role="technician",
+                    unit_name="Bravo Battery",
+                    hashed_password=hash_password("Tech@123"),
+                    is_active=True,
+                )
+            )
+            db.commit()
+    finally:
+        db.close()
+
+    alpha_hdr = {"Authorization": f"Bearer {_login(client, 'technician', 'Tech@123')}"}
+    bravo_hdr = {"Authorization": f"Bearer {_login(client, 'tech_bravo', 'Tech@123')}"}
+
+    # Create unit-scoped inventory items for Alpha Squadron and Bravo Battery
+    alpha_item = client.post(
+        "/inventory",
+        headers=cmd_hdr,
+        json={
+            "item_code": "SP-ALPHA-UNIT1",
+            "name": "Alpha Optics Kit",
+            "unit_name": "Alpha Squadron",
+            "quantity_available": 7,
+            "minimum_stock_level": 2,
+        },
+    )
+    assert alpha_item.status_code == 201
+    alpha_id = alpha_item.json()["id"]
+
+    bravo_item = client.post(
+        "/inventory",
+        headers=cmd_hdr,
+        json={
+            "item_code": "SP-BRAVO-UNIT1",
+            "name": "Bravo Firing Pin",
+            "unit_name": "Bravo Battery",
+            "quantity_available": 11,
+            "minimum_stock_level": 3,
+        },
+    )
+    assert bravo_item.status_code == 201
+    bravo_id = bravo_item.json()["id"]
+
+    # With strict scope disabled, technician can access both
+    monkeypatch.setattr(settings, "PRIVACY_STRICT_UNIT_SCOPE", False)
+    assert client.get(f"/inventory/{bravo_id}", headers=alpha_hdr).status_code == 200
+
+    # With strict scope enabled, enforce unit isolation across listing, detail, movements, summary & CSV
+    monkeypatch.setattr(settings, "PRIVACY_STRICT_UNIT_SCOPE", True)
+
+    alpha_list = client.get("/inventory", headers=alpha_hdr).json()
+    alpha_codes = {i["item_code"] for i in alpha_list}
+    assert "SP-ALPHA-UNIT1" in alpha_codes
+    assert "SP-BRAVO-UNIT1" not in alpha_codes
+
+    bravo_list = client.get("/inventory", headers=bravo_hdr).json()
+    bravo_codes = {i["item_code"] for i in bravo_list}
+    assert "SP-BRAVO-UNIT1" in bravo_codes
+    assert "SP-ALPHA-UNIT1" not in bravo_codes
+
+    # Cross-unit detail access -> 403
+    assert client.get(f"/inventory/{bravo_id}", headers=alpha_hdr).status_code == 403
+    assert client.get(f"/inventory/{alpha_id}", headers=bravo_hdr).status_code == 403
+
+    # Cross-unit movements must not leak
+    alpha_movs = client.get("/inventory/movements", headers=alpha_hdr).json()
+    assert all(m["item_code"] != "SP-BRAVO-UNIT1" for m in alpha_movs)
+
+    # Reports summary inventory aggregates must reflect only authorized unit records
+    alpha_summary = client.get("/reports/summary", headers=alpha_hdr).json()["inventory"]
+    assert alpha_summary["total_items"] == 1
+    assert alpha_summary["total_quantity"] == 7
+
+    bravo_summary = client.get("/reports/summary", headers=bravo_hdr).json()["inventory"]
+    assert bravo_summary["total_items"] == 1
+    assert bravo_summary["total_quantity"] == 11
+
+    # CSV export must not leak cross-unit items
+    alpha_csv = client.get("/reports/export/inventory.csv", headers=alpha_hdr).text
+    assert "SP-ALPHA-UNIT1" in alpha_csv
+    assert "SP-BRAVO-UNIT1" not in alpha_csv
+
+    # Commander retains full cross-unit visibility
+    cmd_summary = client.get("/reports/summary", headers=cmd_hdr).json()["inventory"]
+    assert cmd_summary["total_items"] >= 2
+    assert cmd_summary["total_quantity"] >= 18

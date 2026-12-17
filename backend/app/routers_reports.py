@@ -8,7 +8,7 @@ from fastapi.responses import Response, StreamingResponse
 from sqlalchemy.orm import Session, joinedload
 
 from app.audit_service import verify_audit_chain
-from app.auth import get_current_user, require_commander
+from app.auth import get_allowed_units, get_current_user, require_commander
 from app.config import settings
 from app.database import get_db
 from app.models import (
@@ -26,16 +26,7 @@ router = APIRouter(prefix="/reports", tags=["reports"])
 
 
 def _allowed_units_for_user(db: Session, user: User) -> Optional[set[str]]:
-    if user.role == "commander" or not settings.PRIVACY_STRICT_UNIT_SCOPE:
-        return None
-    now = datetime.now(timezone.utc)
-    allowed = {user.unit_name}
-    grants = db.query(VisibilityGrant).filter(VisibilityGrant.is_active.is_(True)).all()
-    for g in grants:
-        exp = g.expires_at if g.expires_at.tzinfo else g.expires_at.replace(tzinfo=timezone.utc)
-        if exp > now:
-            allowed.add(g.unit_name)
-    return allowed
+    return get_allowed_units(db, user)
 
 
 def _parse_date_range(
@@ -191,7 +182,12 @@ def _compute_report_summary(
             filtered_maint.append(m)
         maintenance_rows = filtered_maint
 
-    inv_items = db.query(InventoryItem).all()
+    inv_q = db.query(InventoryItem)
+    if allowed_units is not None:
+        inv_q = inv_q.filter(InventoryItem.unit_name.in_(allowed_units))
+    if unit_name and unit_name != "all":
+        inv_q = inv_q.filter(InventoryItem.unit_name == unit_name)
+    inv_items = inv_q.all()
     readiness = calculate_readiness(db)
 
     audit_summary = (
@@ -370,10 +366,17 @@ def export_faults_csv(
 @router.get("/export/inventory.csv")
 def export_inventory_csv(
     low_stock_only: bool = Query(default=False),
+    unit_name: Optional[str] = Query(default=None),
     db: Session = Depends(get_db),
     current_user: User = Depends(get_current_user),
 ):
-    items = db.query(InventoryItem).order_by(InventoryItem.item_code.asc()).all()
+    allowed_units = _allowed_units_for_user(db, current_user)
+    inv_q = db.query(InventoryItem)
+    if allowed_units is not None:
+        inv_q = inv_q.filter(InventoryItem.unit_name.in_(allowed_units))
+    if unit_name and unit_name != "all":
+        inv_q = inv_q.filter(InventoryItem.unit_name == unit_name)
+    items = inv_q.order_by(InventoryItem.item_code.asc()).all()
     rows: list[list[object]] = []
     for item in items:
         is_low = item.quantity_available <= item.minimum_stock_level

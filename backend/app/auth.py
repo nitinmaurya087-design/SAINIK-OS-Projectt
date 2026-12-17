@@ -9,7 +9,7 @@ from sqlalchemy.orm import Session
 
 from app.config import settings
 from app.database import get_db
-from app.models import User
+from app.models import User, VisibilityGrant
 
 bearer_scheme = HTTPBearer(auto_error=False)
 
@@ -69,3 +69,17 @@ def require_commander(current_user: User = Depends(get_current_user)) -> User:
             detail="Commander authorization required for this action",
         )
     return current_user
+
+
+def get_allowed_units(db: Session, user: User) -> Optional[set[str]]:
+    """Return allowed unit names for strict unit-scoped privacy, or None when unrestricted."""
+    if user.role == "commander" or not settings.PRIVACY_STRICT_UNIT_SCOPE:
+        return None
+    now = datetime.now(timezone.utc)
+    allowed = {user.unit_name}
+    grants = db.query(VisibilityGrant).filter(VisibilityGrant.is_active.is_(True)).all()
+    for g in grants:
+        exp = g.expires_at if g.expires_at.tzinfo else g.expires_at.replace(tzinfo=timezone.utc)
+        if exp > now:
+            allowed.add(g.unit_name)
+    return allowed

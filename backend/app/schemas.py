@@ -150,6 +150,7 @@ class InventoryItemBase(BaseModel):
     quantity_available: int = Field(default=0, ge=0)
     minimum_stock_level: int = Field(default=5, ge=0)
     location: str = Field(default="Forward Depot Alpha", max_length=128)
+    unit_name: Optional[str] = Field(default=None, max_length=64)
     condition: Literal["serviceable", "inspected", "refurbished"] = "serviceable"
 
 
@@ -167,6 +168,7 @@ class InventoryItemUpdate(BaseModel):
     unit: Optional[str] = Field(default=None, min_length=1, max_length=32)
     minimum_stock_level: Optional[int] = Field(default=None, ge=0)
     location: Optional[str] = Field(default=None, max_length=128)
+    unit_name: Optional[str] = Field(default=None, max_length=64)
     condition: Optional[Literal["serviceable", "inspected", "refurbished"]] = None
 
 

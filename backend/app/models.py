@@ -103,6 +103,7 @@ class InventoryItem(Base):
     minimum_stock_level = Column(Integer, default=5, nullable=False)
     reserved_quantity = Column(Integer, default=0, nullable=False)
     location = Column(String(128), default="Forward Depot Alpha", nullable=False)
+    unit_name = Column(String(64), nullable=True, index=True)
     condition = Column(String(32), default="serviceable", nullable=False)
     created_at = Column(DateTime(timezone=True), default=utcnow, nullable=False)
     updated_at = Column(DateTime(timezone=True), default=utcnow, onupdate=utcnow, nullable=False)
