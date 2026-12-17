@@ -25,7 +25,7 @@ from app.auth import (
     verify_password,
 )
 from app.audit_service import append_audit_log, verify_audit_chain
-from app.config import settings
+from app.config import settings, validate_runtime_security
 from app.database import SessionLocal, ensure_schema_upgrades, get_db
 from app.models import Asset, ContactRequest, Fault, InventoryItem, LoginEvent, MaintenanceRecord, SyncChangeLog, User, VisibilityGrant
 from app.readiness import calculate_readiness
@@ -66,6 +66,7 @@ from app.sync_service import (
 
 @asynccontextmanager
 async def lifespan(app: FastAPI):
+    validate_runtime_security(settings)
     ensure_schema_upgrades()
     db = SessionLocal()
     try:

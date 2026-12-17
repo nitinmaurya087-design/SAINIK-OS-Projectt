@@ -105,3 +105,44 @@ def test_core_apis_whatif_and_risk_batch(client):
 
     # Cleanup test asset
     assert client.delete(f"/assets/{aid}", headers=cmd_h).status_code == 204
+
+
+def test_production_jwt_secret_validation_and_auth_regression(client):
+    import pytest
+    from app.config import DEV_DEFAULT_SECRET_KEY, Settings
+
+    # 1. Production with missing SECRET_KEY must fail safely
+    with pytest.raises(RuntimeError) as missing_exc:
+        Settings(ENVIRONMENT="production", SECRET_KEY="")
+    assert "SECRET_KEY" in str(missing_exc.value)
+
+    # 2. Production with default or weak SECRET_KEY must fail safely without leaking secret
+    weak_secret = "too-short-secret-123"
+    with pytest.raises(RuntimeError) as weak_exc:
+        Settings(ENVIRONMENT="production", SECRET_KEY=weak_secret)
+    assert weak_secret not in str(weak_exc.value)
+
+    with pytest.raises(RuntimeError) as default_exc:
+        Settings(ENVIRONMENT="production", SECRET_KEY=DEV_DEFAULT_SECRET_KEY)
+    assert DEV_DEFAULT_SECRET_KEY not in str(default_exc.value)
+
+    # Production with strong >= 32 char secret succeeds
+    strong = Settings(
+        ENVIRONMENT="production",
+        SECRET_KEY="a-very-strong-production-secret-key-at-least-32-chars",
+    )
+    assert strong.ENVIRONMENT == "production"
+
+    # 3. Development environment permits isolated default config
+    dev_cfg = Settings(ENVIRONMENT="development")
+    assert dev_cfg.SECRET_KEY == DEV_DEFAULT_SECRET_KEY
+
+    # 4. Valid JWT authentication
+    token = _login(client, "commander", "Commander@123")
+    me_res = client.get("/auth/me", headers={"Authorization": f"Bearer {token}"})
+    assert me_res.status_code == 200
+    assert me_res.json()["username"] == "commander"
+
+    # 5. Invalid JWT rejection
+    bad_res = client.get("/auth/me", headers={"Authorization": "Bearer tampered.invalid.jwt"})
+    assert bad_res.status_code == 401
