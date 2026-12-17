@@ -1,0 +1,8 @@
+
+Running 3 tests using 1 worker
+
+  ✓  1 e2e/full_qa.spec.ts:27:5 › SAINIK OS Full Responsive & Offline QA Suite › unauthorized access, login/logout, and all routes at desktop (1440x900) (24.7s)
+  ✓  2 e2e/full_qa.spec.ts:27:5 › SAINIK OS Full Responsive & Offline QA Suite › unauthorized access, login/logout, and all routes at tablet (768x1024) (13.6s)
+  ✓  3 e2e/full_qa.spec.ts:27:5 › SAINIK OS Full Responsive & Offline QA Suite › unauthorized access, login/logout, and all routes at mobile (390x844) (12.6s)
+
+  3 passed (51.4s)

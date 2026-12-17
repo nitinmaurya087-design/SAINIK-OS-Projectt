@@ -191,6 +191,21 @@ describe("ForceView GIS 2D/3D & AOI Integration", () => {
           POSITION_UNAVAILABLE: 2,
           TIMEOUT: 3,
         } as GeolocationPositionError);
+      })
+      // Fourth call: simulated recovery (fresh coordinates, clears prior error)
+      .mockImplementationOnce((success: PositionCallback) => {
+        success({
+          coords: {
+            latitude: 26.9124,
+            longitude: 70.9083,
+            accuracy: 8,
+            altitude: null,
+            altitudeAccuracy: null,
+            heading: null,
+            speed: null,
+          },
+          timestamp: Date.now(),
+        } as GeolocationPosition);
       });
 
     Object.defineProperty(navigator, "geolocation", {
@@ -219,5 +234,10 @@ describe("ForceView GIS 2D/3D & AOI Integration", () => {
     fireEvent.click(locateBtn);
     expect(await screen.findByText(/gps fix timed out/i)).toBeInTheDocument();
     expect(screen.queryByText(/GPS Fix:/i)).not.toBeInTheDocument();
+
+    // 4. Recovery -> fresh GPS fix clears previous error
+    fireEvent.click(locateBtn);
+    expect(await screen.findByText(/GPS Fix: 26\.91240, 70\.90830 \(±8m/i)).toBeInTheDocument();
+    expect(screen.queryByText(/gps fix timed out/i)).not.toBeInTheDocument();
   });
 });

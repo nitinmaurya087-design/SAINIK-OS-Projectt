@@ -1,0 +1,109 @@
+
+ RUN  v2.1.9 /Users/nitinmaurya/Desktop/SAINIK OS project/frontend
+
+stderr | src/test/gis_3d.test.tsx > ForceView GIS 2D/3D & AOI Integration > renders AOI drawer, analyzes AOI, and switches between 2D, 3D Globe, and 3D Mesh
+⚠️ React Router Future Flag Warning: React Router will begin wrapping state updates in `React.startTransition` in v7. You can use the `v7_startTransition` future flag to opt-in early. For more information, see https://reactrouter.com/v6/upgrading/future#v7_starttransition.
+⚠️ React Router Future Flag Warning: Relative route resolution within Splat routes is changing in v7. You can use the `v7_relativeSplatPath` future flag to opt-in early. For more information, see https://reactrouter.com/v6/upgrading/future#v7_relativesplatpath.
+
+stderr | src/test/gis_3d.test.tsx > ForceView GIS 2D/3D & AOI Integration > renders AOI drawer, analyzes AOI, and switches between 2D, 3D Globe, and 3D Mesh
+Error: Error: connect ECONNREFUSED 127.0.0.1:8000
+    at Object.dispatchError (/Users/nitinmaurya/Desktop/SAINIK OS project/frontend/node_modules/jsdom/lib/jsdom/living/xhr/xhr-utils.js:63:19)
+    at Request.<anonymous> (/Users/nitinmaurya/Desktop/SAINIK OS project/frontend/node_modules/jsdom/lib/jsdom/living/xhr/XMLHttpRequest-impl.js:655:18)
+    at Request.emit (node:events:521:24)
+    at ClientRequest.<anonymous> (/Users/nitinmaurya/Desktop/SAINIK OS project/frontend/node_modules/jsdom/lib/jsdom/living/helpers/http-request.js:127:14)
+    at ClientRequest.emit (node:events:509:28)
+    at emitErrorEvent (node:_http_client:112:11)
+    at Socket.socketErrorListener (node:_http_client:745:5)
+    at Socket.emit (node:events:509:28)
+    at emitErrorNT (node:internal/streams/destroy:170:8)
+    at emitErrorCloseNT (node:internal/streams/destroy:129:3) undefined
+
+stderr | src/test/gis_3d.test.tsx > ForceView GIS 2D/3D & AOI Integration > [SIMULATED] handles mocked geolocation success and permission/timeout failures without fake coordinates
+Error: Error: connect ECONNREFUSED 127.0.0.1:8000
+    at Object.dispatchError (/Users/nitinmaurya/Desktop/SAINIK OS project/frontend/node_modules/jsdom/lib/jsdom/living/xhr/xhr-utils.js:63:19)
+    at Request.<anonymous> (/Users/nitinmaurya/Desktop/SAINIK OS project/frontend/node_modules/jsdom/lib/jsdom/living/xhr/XMLHttpRequest-impl.js:655:18)
+    at Request.emit (node:events:521:24)
+    at ClientRequest.<anonymous> (/Users/nitinmaurya/Desktop/SAINIK OS project/frontend/node_modules/jsdom/lib/jsdom/living/helpers/http-request.js:127:14)
+    at ClientRequest.emit (node:events:509:28)
+    at emitErrorEvent (node:_http_client:112:11)
+    at Socket.socketErrorListener (node:_http_client:745:5)
+    at Socket.emit (node:events:509:28)
+    at emitErrorNT (node:internal/streams/destroy:170:8)
+    at emitErrorCloseNT (node:internal/streams/destroy:129:3) undefined
+
+ ✓ src/test/gis_3d.test.tsx (2 tests) 955ms
+   ✓ ForceView GIS 2D/3D & AOI Integration > [SIMULATED] handles mocked geolocation success and permission/timeout failures without fake coordinates 791ms
+
+ Test Files  1 passed (1)
+      Tests  2 passed (2)
+   Start at  17:39:07
+   Duration  60.01s (transform 1.51s, setup 75ms, collect 5.19s, tests 955ms, environment 29.98s, prepare 22.34s)
+
+
+> sainik-os-frontend@0.1.0 build
+> tsc -b && vite build
+
+vite v5.4.21 building for production...
+transforming...
+✓ 4007 modules transformed.
+rendering chunks...
+computing gzip size...
+dist/manifest.webmanifest                            0.38 kB
+dist/index.html                                      1.13 kB │ gzip:     0.58 kB
+dist/assets/CesiumGlobeViewer-DiICoYt9.css          24.33 kB │ gzip:     5.48 kB
+dist/assets/index-DeAggMSs.css                     103.08 kB │ gzip:    16.32 kB
+dist/assets/plus-DnsAm3nm.js                         0.32 kB │ gzip:     0.26 kB
+dist/assets/search-Bv5bRs5t.js                       0.34 kB │ gzip:     0.27 kB
+dist/assets/activity-CC8P4uzK.js                     0.40 kB │ gzip:     0.30 kB
+dist/assets/map-pin-DNlpJ5p-.js                      0.42 kB │ gzip:     0.32 kB
+dist/assets/send-dI47pExW.js                         0.46 kB │ gzip:     0.33 kB
+dist/assets/shield-check-K0GfI8vE.js                 0.49 kB │ gzip:     0.35 kB
+dist/assets/refresh-cw-CiAAkNST.js                   0.49 kB │ gzip:     0.33 kB
+dist/assets/pageCache-CL771q6T.js                    0.58 kB │ gzip:     0.38 kB
+dist/assets/wifi-off-B4mEvQAr.js                     0.63 kB │ gzip:     0.38 kB
+dist/assets/qr-code-BkSwnBb6.js                      0.82 kB │ gzip:     0.41 kB
+dist/assets/zoom-out-Bz_Tw44Y.js                     0.84 kB │ gzip:     0.33 kB
+dist/assets/OfflineBanner-DpE5XQNH.js                0.88 kB │ gzip:     0.56 kB
+dist/assets/trash-2-BLe-lYfX.js                      1.17 kB │ gzip:     0.49 kB
+dist/assets/PageHero-B248Pg09.js                     1.28 kB │ gzip:     0.62 kB
+dist/assets/GeospatialPage-CQfDX9x1.js               2.72 kB │ gzip:     1.40 kB
+dist/assets/IntelligencePage-RHfRxskR.js             2.86 kB │ gzip:     1.26 kB
+dist/assets/OperationsPage-Cn5cM3oz.js               3.00 kB │ gzip:     1.52 kB
+dist/assets/AboutPage-DAkKNi9W.js                    3.11 kB │ gzip:     1.48 kB
+dist/assets/PlatformPage-BmWf5tCF.js                 4.16 kB │ gzip:     1.94 kB
+dist/assets/SecurityOverviewPage-Cp-Eqsha.js         4.57 kB │ gzip:     1.67 kB
+dist/assets/workbox-window.prod.es5-BqEJf4Xk.js      5.71 kB │ gzip:     2.34 kB
+dist/assets/MediaPage-C9gL5GEP.js                    5.91 kB │ gzip:     2.33 kB
+dist/assets/ThreeTacticalViewer-CNsez8g_.js          6.19 kB │ gzip:     2.80 kB
+dist/assets/AssistantPage-CZqQyld4.js                7.33 kB │ gzip:     2.56 kB
+dist/assets/ContactPage-B6l12xi5.js                  7.35 kB │ gzip:     2.49 kB
+dist/assets/SecurityPage-BIFhg13n.js                 7.37 kB │ gzip:     2.32 kB
+dist/assets/MaintenancePage-DSH63FRi.js              8.23 kB │ gzip:     2.59 kB
+dist/assets/ReadinessPlannerPage-Ddv_w5Rm.js         8.74 kB │ gzip:     2.82 kB
+dist/assets/FaultsPage-BLrG5wBA.js                   9.91 kB │ gzip:     2.97 kB
+dist/assets/ReportsPage-bIH0YRLc.js                 12.16 kB │ gzip:     3.12 kB
+dist/assets/DashboardPage-DKWptpFb.js               14.57 kB │ gzip:     3.81 kB
+dist/assets/InventoryPage-B-xyfYaY.js               24.76 kB │ gzip:     5.93 kB
+dist/assets/ForceViewMapPage-Dyrl9d3-.js            40.97 kB │ gzip:    11.35 kB
+dist/assets/AssetsPage-IyHPMErN.js                  44.91 kB │ gzip:    14.60 kB
+dist/assets/FieldReportPage-Bqfth6wQ.js            164.30 kB │ gzip:    57.22 kB
+dist/assets/vendor-react-CkAf3nco.js               164.49 kB │ gzip:    53.67 kB
+dist/assets/index-p3dxXDwv.js                      242.48 kB │ gzip:    78.49 kB
+dist/assets/vendor-recharts-DVEtLNSt.js            378.29 kB │ gzip:   104.28 kB
+dist/assets/vendor-three-dBMa8ZvD.js               505.80 kB │ gzip:   128.56 kB
+dist/assets/vendor-maplibre-CIyEEfOL.js            949.47 kB │ gzip:   252.83 kB
+dist/assets/CesiumGlobeViewer-DEed6zPb.js        4,254.52 kB │ gzip: 1,148.28 kB
+
+(!) Some chunks are larger than 500 kB after minification. Consider:
+- Using dynamic import() to code-split the application
+- Use build.rollupOptions.output.manualChunks to improve chunking: https://rollupjs.org/configuration-options/#output-manualchunks
+- Adjust chunk size limit for this warning via build.chunkSizeWarningLimit.
+[vite-plugin-static-copy] Copied 4 items.
+✓ built in 14.72s
+
+PWA v2.0.0
+mode      generateSW
+precache  47 entries (2680.64 KiB)
+files generated
+  dist/sw.js
+  dist/workbox-f51bf729.js

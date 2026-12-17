@@ -1,0 +1,6 @@
+
+Running 1 test using 1 worker
+
+  ✓  1 e2e/android_gps_harness.spec.ts:10:3 › [SIMULATED ANDROID HARNESS] /map GPS Allow, Deny, Location OFF & Recovery › verifies all 4 GPS states on Pixel 7 Android Chrome emulation (8.2s)
+
+  1 passed (8.8s)
