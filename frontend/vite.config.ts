@@ -43,7 +43,6 @@ export default defineConfig({
           "cesium/**",
           "media/**",
           "assets/CesiumGlobeViewer-*",
-          "assets/ThreeTacticalViewer-*",
         ],
         maximumFileSizeToCacheInBytes: 6 * 1024 * 1024,
         navigateFallback: "/index.html",
@@ -68,7 +67,7 @@ export default defineConfig({
             },
           },
           {
-            urlPattern: /\/(auth|sync|faults|dashboard|inventory|maintenance|gis|audit|privacy|telemetry|readiness|assistant|security)(\/|$)/,
+            urlPattern: /\/(auth|sync|faults|dashboard|inventory|maintenance|gis|audit|privacy|telemetry|readiness|assistant|security|reports|public)(\/|$)/,
             handler: "NetworkOnly",
           },
         ],
