@@ -18,7 +18,13 @@ vi.mock("maplibre-gl", () => ({
       setStyle: vi.fn(),
     })),
     NavigationControl: vi.fn(),
-    Marker: vi.fn(() => ({ setLngLat: vi.fn().mockReturnThis(), addTo: vi.fn().mockReturnThis(), remove: vi.fn() })),
+    Popup: vi.fn(() => ({ setHTML: vi.fn().mockReturnThis() })),
+    Marker: vi.fn(() => ({
+      setLngLat: vi.fn().mockReturnThis(),
+      setPopup: vi.fn().mockReturnThis(),
+      addTo: vi.fn().mockReturnThis(),
+      remove: vi.fn(),
+    })),
   },
 }));
 
@@ -146,5 +152,73 @@ describe("ForceView GIS 2D/3D & AOI Integration", () => {
 
     fireEvent.click(screen.getByRole("button", { name: /3d mesh/i }));
     expect(await screen.findByText(/three\.js tactical/i)).toBeInTheDocument();
+  });
+
+  it("[SIMULATED] handles mocked geolocation success and permission/timeout failures without fake coordinates", async () => {
+    const getCurrentPosition = vi
+      .fn()
+      // First call: simulated valid GPS fix
+      .mockImplementationOnce((success: PositionCallback) => {
+        success({
+          coords: {
+            latitude: 28.6139,
+            longitude: 77.209,
+            accuracy: 12,
+            altitude: null,
+            altitudeAccuracy: null,
+            heading: null,
+            speed: null,
+          },
+          timestamp: Date.now(),
+        } as GeolocationPosition);
+      })
+      // Second call: simulated permission denied (code 1)
+      .mockImplementationOnce((_success: PositionCallback, error: PositionErrorCallback) => {
+        error({
+          code: 1,
+          message: "User denied Geolocation",
+          PERMISSION_DENIED: 1,
+          POSITION_UNAVAILABLE: 2,
+          TIMEOUT: 3,
+        } as GeolocationPositionError);
+      })
+      // Third call: simulated timeout (code 3)
+      .mockImplementationOnce((_success: PositionCallback, error: PositionErrorCallback) => {
+        error({
+          code: 3,
+          message: "Timeout",
+          PERMISSION_DENIED: 1,
+          POSITION_UNAVAILABLE: 2,
+          TIMEOUT: 3,
+        } as GeolocationPositionError);
+      });
+
+    Object.defineProperty(navigator, "geolocation", {
+      configurable: true,
+      value: { getCurrentPosition },
+    });
+
+    render(
+      <MemoryRouter>
+        <ForceViewMapPage />
+      </MemoryRouter>
+    );
+
+    const locateBtn = await screen.findByRole("button", { name: /^locate$/i });
+
+    // 1. Success displays real returned coordinates & accuracy
+    fireEvent.click(locateBtn);
+    expect(await screen.findByText(/GPS Fix: 28\.61390, 77\.20900 \(±12m/i)).toBeInTheDocument();
+
+    // Clear previous fix, then trigger permission denied -> no fake coordinates substituted
+    fireEvent.click(screen.getByRole("button", { name: /clear/i }));
+    fireEvent.click(locateBtn);
+    expect(await screen.findByText(/location permission denied/i)).toBeInTheDocument();
+    expect(screen.queryByText(/GPS Fix:/i)).not.toBeInTheDocument();
+
+    // Trigger timeout -> clear timeout message, no fake coordinates
+    fireEvent.click(locateBtn);
+    expect(await screen.findByText(/gps fix timed out/i)).toBeInTheDocument();
+    expect(screen.queryByText(/GPS Fix:/i)).not.toBeInTheDocument();
   });
 });

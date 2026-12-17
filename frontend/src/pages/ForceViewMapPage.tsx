@@ -675,6 +675,21 @@ export const ForceViewMapPage: React.FC = () => {
         if (!mountedRef.current) return;
         setLocating(false);
         const { latitude, longitude, accuracy } = pos.coords;
+        if (
+          !Number.isFinite(latitude) ||
+          !Number.isFinite(longitude) ||
+          Math.abs(latitude) > 90 ||
+          Math.abs(longitude) > 180
+        ) {
+          const msg = "Received invalid GPS coordinates from device.";
+          setGpsError(msg);
+          pushToast({
+            title: "Invalid GPS Coordinates",
+            message: msg,
+            variant: "warning",
+          });
+          return;
+        }
         const fix = {
           lat: latitude,
           lon: longitude,
