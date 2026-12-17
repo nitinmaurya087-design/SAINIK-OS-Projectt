@@ -644,6 +644,7 @@ export const ForceViewMapPage: React.FC = () => {
   };
 
   const handleLocateMe = () => {
+    if (locating) return;
     setGpsError(null);
     if (typeof navigator === "undefined" || !("geolocation" in navigator)) {
       const msg = "Browser geolocation API is not supported on this device.";
@@ -736,13 +737,16 @@ export const ForceViewMapPage: React.FC = () => {
       (err) => {
         if (!mountedRef.current) return;
         setLocating(false);
+        gpsMarkerRef.current?.remove();
+        gpsMarkerRef.current = null;
+        setGpsFix(null);
         let msg = err.message || "Location permission denied or unavailable.";
         if (err.code === 1) {
           msg = "Location permission denied. Allow location access in browser site settings.";
         } else if (err.code === 2) {
           msg = "Device GPS position is currently unavailable.";
         } else if (err.code === 3) {
-          msg = "GPS fix timed out after 10 seconds. Retry in an open area.";
+          msg = "GPS fix timed out after 15 seconds. Retry in an open area.";
         }
         setGpsError(msg);
         pushToast({
@@ -751,7 +755,7 @@ export const ForceViewMapPage: React.FC = () => {
           variant: "warning",
         });
       },
-      { enableHighAccuracy: true, timeout: 10000, maximumAge: 15000 }
+      { enableHighAccuracy: true, timeout: 15000, maximumAge: 0 }
     );
   };
 

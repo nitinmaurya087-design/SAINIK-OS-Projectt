@@ -210,8 +210,7 @@ describe("ForceView GIS 2D/3D & AOI Integration", () => {
     fireEvent.click(locateBtn);
     expect(await screen.findByText(/GPS Fix: 28\.61390, 77\.20900 \(±12m/i)).toBeInTheDocument();
 
-    // Clear previous fix, then trigger permission denied -> no fake coordinates substituted
-    fireEvent.click(screen.getByRole("button", { name: /clear/i }));
+    // Trigger permission denied without manual Clear -> stale GPS Fix must be cleared, no fake coordinates
     fireEvent.click(locateBtn);
     expect(await screen.findByText(/location permission denied/i)).toBeInTheDocument();
     expect(screen.queryByText(/GPS Fix:/i)).not.toBeInTheDocument();
