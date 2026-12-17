@@ -187,16 +187,53 @@ export const FieldReportPage: React.FC = () => {
         return false;
       }
       let code = trimmed;
+      let expectedId: number | null = null;
       if (trimmed.startsWith("{") || trimmed.startsWith("[")) {
         try {
           const parsed = JSON.parse(trimmed);
-          if (!parsed || typeof parsed !== "object" || typeof parsed.code !== "string" || !parsed.code.trim()) {
+          if (
+            !parsed ||
+            typeof parsed !== "object" ||
+            Array.isArray(parsed) ||
+            typeof parsed.code !== "string" ||
+            !parsed.code.trim()
+          ) {
             pushToast({
               title: "Malformed QR Payload",
               message: "QR JSON must contain a valid asset 'code' field.",
               variant: "warning",
             });
             return false;
+          }
+          if ("v" in parsed && parsed.v !== 1) {
+            pushToast({
+              title: "Invalid QR Payload",
+              message: "Unsupported QR payload version.",
+              variant: "warning",
+            });
+            return false;
+          }
+          if (
+            ("v" in parsed || "sig" in parsed) &&
+            (typeof parsed.sig !== "string" || !parsed.sig.trim())
+          ) {
+            pushToast({
+              title: "Invalid QR Payload",
+              message: "Signed QR payload is missing a valid signature.",
+              variant: "warning",
+            });
+            return false;
+          }
+          if ("id" in parsed) {
+            if (typeof parsed.id !== "number" || !Number.isInteger(parsed.id) || parsed.id <= 0) {
+              pushToast({
+                title: "Malformed QR Payload",
+                message: "QR JSON 'id' must be a positive integer.",
+                variant: "warning",
+              });
+              return false;
+            }
+            expectedId = parsed.id;
           }
           code = parsed.code.trim();
         } catch {
@@ -210,6 +247,14 @@ export const FieldReportPage: React.FC = () => {
       }
       const found = assets.find((a) => a.code.toLowerCase() === code.toLowerCase());
       if (found) {
+        if (expectedId !== null && found.id !== expectedId) {
+          pushToast({
+            title: "Invalid QR Payload",
+            message: `QR asset id mismatch for "${code}".`,
+            variant: "warning",
+          });
+          return false;
+        }
         setAssetId(String(found.id));
         setQrInput("");
         pushToast({
@@ -324,10 +369,22 @@ export const FieldReportPage: React.FC = () => {
         }
       }, 350);
     } catch (err) {
-      const msg =
-        err instanceof DOMException && err.name === "NotAllowedError"
-          ? "Camera permission denied. Allow camera access or use manual QR paste."
-          : "Camera permission denied or no camera detected. Use manual code fallback.";
+      if (streamRef.current) {
+        streamRef.current.getTracks().forEach((t) => t.stop());
+        streamRef.current = null;
+      }
+      if (videoRef.current) {
+        videoRef.current.srcObject = null;
+      }
+      let msg = "Camera permission denied or no camera detected. Use manual code fallback.";
+      if (err instanceof DOMException && err.name === "NotAllowedError") {
+        msg = "Camera permission denied. Allow camera access or use manual QR paste.";
+      } else if (
+        err instanceof DOMException &&
+        (err.name === "NotFoundError" || err.name === "DevicesNotFoundError")
+      ) {
+        msg = "No camera hardware detected on this device. Use manual code or QR paste below.";
+      }
       setScannerError(msg);
     }
   };

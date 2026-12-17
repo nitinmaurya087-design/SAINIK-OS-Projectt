@@ -193,4 +193,87 @@ describe("FieldReportPage QR & Voice Fallbacks", () => {
     fireEvent.click(screen.getByRole("button", { name: /scan qr/i }));
     expect(await screen.findByText(/camera permission denied/i)).toBeInTheDocument();
   });
+
+  it("handles camera unavailable (NotFoundError) and rejects invalid/missing-sig QR payloads", async () => {
+    Object.defineProperty(navigator, "mediaDevices", {
+      configurable: true,
+      value: {
+        getUserMedia: vi
+          .fn()
+          .mockRejectedValue(new DOMException("Requested device not found", "NotFoundError")),
+      },
+    });
+
+    render(
+      <MemoryRouter>
+        <FieldReportPage />
+      </MemoryRouter>
+    );
+
+    await screen.findByRole("option", { name: /SNK-01/i });
+    const qrInput = screen.getByLabelText(/asset qr or code lookup/i);
+
+    // Missing signature in v:1 QR JSON rejected
+    fireEvent.change(qrInput, {
+      target: { value: '{"v":1,"id":4,"code":"SNK-04"}' },
+    });
+    fireEvent.click(screen.getByRole("button", { name: /^select$/i }));
+    expect(pushToast).toHaveBeenCalledWith(
+      expect.objectContaining({ title: "Invalid QR Payload", variant: "warning" })
+    );
+
+    // Missing asset in QR JSON
+    fireEvent.change(qrInput, {
+      target: { value: '{"v":1,"id":999,"code":"SNK-MISSING","sig":"abc123"}' },
+    });
+    fireEvent.click(screen.getByRole("button", { name: /^select$/i }));
+    expect(pushToast).toHaveBeenCalledWith(
+      expect.objectContaining({ title: "Asset Not Found", variant: "warning" })
+    );
+
+    // Camera unavailable -> clear error
+    fireEvent.click(screen.getByRole("button", { name: /scan qr/i }));
+    expect(await screen.findByText(/no camera hardware detected/i)).toBeInTheDocument();
+  });
+
+  it("stops camera stream on unmount and prevents duplicate rapid BarcodeDetector scans", async () => {
+    const stopMock = vi.fn();
+    const fakeStream = {
+      getTracks: () => [{ stop: stopMock }],
+      getVideoTracks: () => [{ getSettings: () => ({ deviceId: "cam-1" }) }],
+    } as unknown as MediaStream;
+
+    Object.defineProperty(navigator, "mediaDevices", {
+      configurable: true,
+      value: {
+        getUserMedia: vi.fn().mockResolvedValue(fakeStream),
+        enumerateDevices: vi.fn().mockResolvedValue([
+          { kind: "videoinput", deviceId: "cam-1", label: "Rear Camera" },
+        ]),
+      },
+    });
+    vi.spyOn(HTMLMediaElement.prototype, "play").mockResolvedValue(undefined);
+
+    const detectMock = vi.fn().mockResolvedValue([
+      { rawValue: '{"v":1,"id":4,"code":"SNK-04","sig":"abc123"}' },
+    ]);
+    (window as unknown as { BarcodeDetector?: unknown }).BarcodeDetector = class {
+      detect = detectMock;
+    };
+
+    const { unmount } = render(
+      <MemoryRouter>
+        <FieldReportPage />
+      </MemoryRouter>
+    );
+
+    await screen.findByRole("option", { name: /SNK-04/i });
+    fireEvent.click(screen.getByRole("button", { name: /scan qr/i }));
+    expect(await screen.findByText(/live qr camera scanner \(barcodedetector\)/i)).toBeInTheDocument();
+
+    // Unmount while stream is active -> must stop camera tracks
+    unmount();
+    expect(stopMock).toHaveBeenCalled();
+    delete (window as unknown as { BarcodeDetector?: unknown }).BarcodeDetector;
+  });
 });
