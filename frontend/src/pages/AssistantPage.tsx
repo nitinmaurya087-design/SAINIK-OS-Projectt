@@ -5,6 +5,19 @@ import { OfflineBanner } from "../components/OfflineBanner";
 import { useNotifications } from "../context/NotificationContext";
 import type { Asset } from "../types";
 
+function renderFormattedAnswer(text: string): React.ReactNode {
+  const parts = text.split(/(\*\*[^*]+\*\*)/g);
+  return parts.map((part, idx) =>
+    part.startsWith("**") && part.endsWith("**") && part.length > 4 ? (
+      <strong key={idx} className="font-semibold text-[#E7EBDD]">
+        {part.slice(2, -2)}
+      </strong>
+    ) : (
+      <React.Fragment key={idx}>{part}</React.Fragment>
+    )
+  );
+}
+
 export const AssistantPage: React.FC = () => {
   const { online = true } = useNotifications();
   const [question, setQuestion] = useState("");
@@ -140,7 +153,7 @@ export const AssistantPage: React.FC = () => {
                 </span>
                 <span className="font-mono text-[10px] text-[#A7B09F]">{answer.mode}</span>
               </div>
-              <p className="whitespace-pre-wrap text-[#E7EBDD]">{answer.answer}</p>
+              <p className="whitespace-pre-wrap text-[#E7EBDD]">{renderFormattedAnswer(answer.answer)}</p>
               {answer.citations.length > 0 && (
                 <div className="border-t border-[#344238] pt-2">
                   <p className="mb-1 flex items-center gap-1 font-semibold text-[#79845A]">
