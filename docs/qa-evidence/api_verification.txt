@@ -1,0 +1,21 @@
+=== API VERIFICATION ===
+GET /health -> 200 {"status":"ok","service":"sainik-os-api","database":"connected","uploads_writable":true}
+GET /reports/summary (unauth) -> 401
+POST /auth/login (commander) -> 200
+POST /auth/login (technician) -> 200
+GET /security/diagnostics (technician 403) -> 403
+GET /security/diagnostics (commander) -> 200
+POST /assets -> 201 id=21
+PATCH /assets -> 200
+POST /faults -> 201 id=5
+PATCH /faults -> 200
+POST /maintenance -> 201 id=2
+PATCH /maintenance -> 200
+POST /inventory -> 201 id=9
+PATCH /inventory -> 200
+POST /assistant/query -> 200
+GET /reports/summary -> 200
+GET /reports/export/assets.csv -> 200
+GET /reports/export/readiness.pdf -> 200
+DELETE /assets -> 204
+ALL API CHECKS PASSED

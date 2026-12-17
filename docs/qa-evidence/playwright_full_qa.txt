@@ -1,0 +1,10 @@
+=== PLAYWRIGHT FULL QA ===
+
+Running 4 tests using 1 worker
+
+  ✓  1 e2e/full_qa.spec.ts:27:5 › SAINIK OS Full Responsive & Offline QA Suite › unauthorized access, login/logout, and all routes at desktop (1440x900) (2.5s)
+  ✓  2 e2e/full_qa.spec.ts:27:5 › SAINIK OS Full Responsive & Offline QA Suite › unauthorized access, login/logout, and all routes at tablet (768x1024) (2.7s)
+  ✓  3 e2e/full_qa.spec.ts:27:5 › SAINIK OS Full Responsive & Offline QA Suite › unauthorized access, login/logout, and all routes at mobile (390x844) (2.7s)
+  ✓  4 e2e/full_qa.spec.ts:116:3 › SAINIK OS Full Responsive & Offline QA Suite › offline fault creation, reload persistence, reconnect sync, and duplicate prevention (4.1s)
+
+  4 passed (12.3s)

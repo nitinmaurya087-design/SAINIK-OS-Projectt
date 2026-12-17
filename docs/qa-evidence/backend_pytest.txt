@@ -1,0 +1,78 @@
+============================= test session starts ==============================
+platform darwin -- Python 3.14.7, pytest-9.2.0, pluggy-1.7.0 -- /Users/nitinmaurya/Desktop/SAINIK OS project/backend/.venv/bin/python3.14
+cachedir: .pytest_cache
+rootdir: /Users/nitinmaurya/Desktop/SAINIK OS project/backend
+configfile: pytest.ini
+testpaths: tests
+plugins: anyio-4.16.0
+collecting ... collected 49 items
+
+tests/test_api.py::test_health PASSED                                    [  2%]
+tests/test_api.py::test_invalid_login_rejected PASSED                    [  4%]
+tests/test_api.py::test_seeded_20_assets_and_dashboard_summary PASSED    [  6%]
+tests/test_api.py::test_technician_cannot_create_or_delete_asset PASSED  [  8%]
+tests/test_api.py::test_technician_submits_fault_and_commander_resolves PASSED [ 10%]
+tests/test_api.py::test_commander_asset_crud_and_position_update PASSED  [ 12%]
+tests/test_contact_and_rbac.py::test_public_contact_persistence_duplicate_protection_and_rbac PASSED [ 14%]
+tests/test_contact_and_rbac.py::test_jwt_validation_malformed_expired_and_role_escalation PASSED [ 16%]
+tests/test_contact_and_rbac.py::test_contact_notification_smtp_provider_hook PASSED [ 18%]
+tests/test_contact_and_rbac.py::test_public_contact_smtp_configured_and_failure_endpoint_regression PASSED [ 20%]
+tests/test_contact_and_rbac.py::test_security_diagnostics_rbac_and_metrics PASSED [ 22%]
+tests/test_enterprise.py::test_security_headers_and_enhanced_health PASSED [ 24%]
+tests/test_enterprise.py::test_audit_hash_chain_verification_and_tamper_detection PASSED [ 26%]
+tests/test_enterprise.py::test_centralized_readiness_matches_dashboard PASSED [ 28%]
+tests/test_enterprise.py::test_fault_photo_upload_validation_and_traversal_protection PASSED [ 30%]
+tests/test_enterprise.py::test_asset_qr_token_spare_parts_radar_and_gps_provider PASSED [ 32%]
+tests/test_enterprise.py::test_unit_level_privacy_and_temporary_visibility_grants PASSED [ 34%]
+tests/test_gis.py::test_gis_status_and_geojson_features PASSED           [ 36%]
+tests/test_gis.py::test_gis_aoi_validation_analysis_and_rbac PASSED      [ 38%]
+tests/test_intelligence.py::test_synthetic_dataset_has_2000_rows PASSED  [ 40%]
+tests/test_intelligence.py::test_predictive_maintenance_risk_endpoints PASSED [ 42%]
+tests/test_intelligence.py::test_resource_readiness_planner_rbac_and_persistence PASSED [ 44%]
+tests/test_intelligence.py::test_spare_parts_30day_forecast_and_rbac PASSED [ 46%]
+tests/test_intelligence.py::test_ai_maintenance_assistant_rag_and_fallback PASSED [ 48%]
+tests/test_intelligence.py::test_photo_fault_suggestion_requires_approval PASSED [ 51%]
+tests/test_intelligence.py::test_anomaly_detection_and_what_if_simulation PASSED [ 53%]
+tests/test_intelligence.py::test_security_dashboard_and_totp_mfa PASSED  [ 55%]
+tests/test_intelligence.py::test_vercel_preview_cors_preflight_allowed PASSED [ 57%]
+tests/test_intelligence.py::test_one_time_commander_setup_and_lockdown PASSED [ 59%]
+tests/test_inventory.py::test_seeded_inventory_and_filters PASSED        [ 61%]
+tests/test_inventory.py::test_technician_cannot_adjust_stock_or_authorize_maintenance PASSED [ 63%]
+tests/test_inventory.py::test_inventory_stock_movements_prevent_negative_stock PASSED [ 65%]
+tests/test_inventory.py::test_fault_to_maintenance_to_readiness_workflow PASSED [ 67%]
+tests/test_inventory.py::test_inventory_unit_scope_privacy_and_report_totals PASSED [ 69%]
+tests/test_reports_rbac.py::test_unauthenticated_access_rejected PASSED  [ 71%]
+tests/test_reports_rbac.py::test_rbac_matrix_commander_vs_technician PASSED [ 73%]
+tests/test_reports_rbac.py::test_csv_and_pdf_exports_and_date_filters PASSED [ 75%]
+tests/test_reports_rbac.py::test_isolated_backup_and_restore_integrity PASSED [ 77%]
+tests/test_security_and_perf.py::test_auth_jwt_expiry_and_malformed_sub PASSED [ 79%]
+tests/test_security_and_perf.py::test_rbac_commander_vs_technician_matrix PASSED [ 81%]
+tests/test_security_and_perf.py::test_core_apis_whatif_and_risk_batch PASSED [ 83%]
+tests/test_security_and_perf.py::test_production_jwt_secret_validation_and_auth_regression PASSED [ 85%]
+tests/test_sync.py::test_sync_unauthenticated_rejected PASSED            [ 87%]
+tests/test_sync.py::test_sync_push_accepts_and_deduplicates_by_op_id PASSED [ 89%]
+tests/test_sync.py::test_sync_push_invalid_asset_and_unauthorized_op_rejected PASSED [ 91%]
+tests/test_sync.py::test_sync_push_version_conflict PASSED               [ 93%]
+tests/test_sync.py::test_sync_pull_cursor_and_pagination PASSED          [ 95%]
+tests/test_sync.py::test_concurrent_duplicate_op_id_creates_single_fault PASSED [ 97%]
+tests/test_sync.py::test_sync_push_failed_transaction_rolls_back PASSED  [100%]
+
+=============================== warnings summary ===============================
+.venv/lib/python3.14/site-packages/fastapi/testclient.py:1
+  /Users/nitinmaurya/Desktop/SAINIK OS project/backend/.venv/lib/python3.14/site-packages/fastapi/testclient.py:1: StarletteDeprecationWarning: Using `httpx` with `starlette.testclient` is deprecated; install `httpx2` instead.
+    from starlette.testclient import TestClient as TestClient  # noqa
+
+app/schemas.py:185
+  /Users/nitinmaurya/Desktop/SAINIK OS project/backend/app/schemas.py:185: PydanticDeprecatedSince20: Using extra keyword arguments on `Field` is deprecated and will be removed. Use `json_schema_extra` instead. (Extra keys: 'ne'). Deprecated in Pydantic V2.0 to be removed in V3.0. See Pydantic V2 Migration Guide at https://errors.pydantic.dev/2.14/migration/
+    quantity_delta: int = Field(..., ne=0)
+
+tests/test_contact_and_rbac.py::test_jwt_validation_malformed_expired_and_role_escalation
+  /Users/nitinmaurya/Desktop/SAINIK OS project/backend/.venv/lib/python3.14/site-packages/jwt/api_jwt.py:149: InsecureKeyLengthWarning: The HMAC key is 16 bytes long, which is below the minimum recommended length of 32 bytes for SHA256. See RFC 7518 Section 3.2.
+    return self._jws.encode(
+
+tests/test_intelligence.py::test_resource_readiness_planner_rbac_and_persistence
+  /Users/nitinmaurya/Desktop/SAINIK OS project/backend/.venv/lib/python3.14/site-packages/fastapi/telemetry/_api.py:251: StarletteDeprecationWarning: 'HTTP_422_UNPROCESSABLE_ENTITY' is deprecated. Use 'HTTP_422_UNPROCESSABLE_CONTENT' instead.
+    return function(**arguments)
+
+-- Docs: https://docs.pytest.org/en/stable/how-to/capture-warnings.html
+======================= 49 passed, 4 warnings in 14.36s ========================
