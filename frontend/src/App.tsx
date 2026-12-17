@@ -1,4 +1,4 @@
-import React from "react";
+import React, { Suspense, lazy } from "react";
 import { BrowserRouter, Navigate, Route, Routes } from "react-router-dom";
 import { AuthProvider } from "./context/AuthContext";
 import { NotificationProvider } from "./context/NotificationContext";
@@ -7,26 +7,33 @@ import { ErrorBoundary } from "./components/ErrorBoundary";
 import { ProtectedRoute } from "./components/ProtectedRoute";
 import { ToastContainer } from "./components/ToastContainer";
 import { LoginPage } from "./pages/LoginPage";
-import { DashboardPage } from "./pages/DashboardPage";
-import { ForceViewMapPage } from "./pages/ForceViewMapPage";
-import { AssetsPage } from "./pages/AssetsPage";
-import { FaultsPage } from "./pages/FaultsPage";
-import { FieldReportPage } from "./pages/FieldReportPage";
-import { InventoryPage } from "./pages/InventoryPage";
-import { MaintenancePage } from "./pages/MaintenancePage";
-import { ReportsPage } from "./pages/ReportsPage";
-import { ReadinessPlannerPage } from "./pages/ReadinessPlannerPage";
-import { AssistantPage } from "./pages/AssistantPage";
-import { SecurityPage } from "./pages/SecurityPage";
 import { HomePage } from "./pages/public/HomePage";
-import { PlatformPage } from "./pages/public/PlatformPage";
-import { GeospatialPage } from "./pages/public/GeospatialPage";
-import { OperationsPage } from "./pages/public/OperationsPage";
-import { IntelligencePage } from "./pages/public/IntelligencePage";
-import { SecurityOverviewPage } from "./pages/public/SecurityOverviewPage";
-import { MediaPage } from "./pages/public/MediaPage";
-import { AboutPage } from "./pages/public/AboutPage";
-import { ContactPage } from "./pages/public/ContactPage";
+
+const DashboardPage = lazy(() => import("./pages/DashboardPage").then((m) => ({ default: m.DashboardPage })));
+const ForceViewMapPage = lazy(() => import("./pages/ForceViewMapPage").then((m) => ({ default: m.ForceViewMapPage })));
+const AssetsPage = lazy(() => import("./pages/AssetsPage").then((m) => ({ default: m.AssetsPage })));
+const FaultsPage = lazy(() => import("./pages/FaultsPage").then((m) => ({ default: m.FaultsPage })));
+const FieldReportPage = lazy(() => import("./pages/FieldReportPage").then((m) => ({ default: m.FieldReportPage })));
+const InventoryPage = lazy(() => import("./pages/InventoryPage").then((m) => ({ default: m.InventoryPage })));
+const MaintenancePage = lazy(() => import("./pages/MaintenancePage").then((m) => ({ default: m.MaintenancePage })));
+const ReportsPage = lazy(() => import("./pages/ReportsPage").then((m) => ({ default: m.ReportsPage })));
+const ReadinessPlannerPage = lazy(() => import("./pages/ReadinessPlannerPage").then((m) => ({ default: m.ReadinessPlannerPage })));
+const AssistantPage = lazy(() => import("./pages/AssistantPage").then((m) => ({ default: m.AssistantPage })));
+const SecurityPage = lazy(() => import("./pages/SecurityPage").then((m) => ({ default: m.SecurityPage })));
+const PlatformPage = lazy(() => import("./pages/public/PlatformPage").then((m) => ({ default: m.PlatformPage })));
+const GeospatialPage = lazy(() => import("./pages/public/GeospatialPage").then((m) => ({ default: m.GeospatialPage })));
+const OperationsPage = lazy(() => import("./pages/public/OperationsPage").then((m) => ({ default: m.OperationsPage })));
+const IntelligencePage = lazy(() => import("./pages/public/IntelligencePage").then((m) => ({ default: m.IntelligencePage })));
+const SecurityOverviewPage = lazy(() => import("./pages/public/SecurityOverviewPage").then((m) => ({ default: m.SecurityOverviewPage })));
+const MediaPage = lazy(() => import("./pages/public/MediaPage").then((m) => ({ default: m.MediaPage })));
+const AboutPage = lazy(() => import("./pages/public/AboutPage").then((m) => ({ default: m.AboutPage })));
+const ContactPage = lazy(() => import("./pages/public/ContactPage").then((m) => ({ default: m.ContactPage })));
+
+const RouteFallback: React.FC = () => (
+  <div className="flex min-h-screen items-center justify-center bg-[#080A09] font-mono text-xs uppercase tracking-widest text-[#A7B09F]">
+    Loading SAINIK OS Module...
+  </div>
+);
 
 export const App: React.FC = () => {
   return (
@@ -34,7 +41,8 @@ export const App: React.FC = () => {
       <BrowserRouter>
         <AuthProvider>
           <NotificationProvider>
-            <Routes>
+            <Suspense fallback={<RouteFallback />}>
+              <Routes>
               {/* Public Multi-Page Presentation Website */}
               <Route path="/" element={<HomePage />} />
               <Route path="/showcase" element={<HomePage />} />
@@ -65,7 +73,8 @@ export const App: React.FC = () => {
                 </Route>
               </Route>
               <Route path="*" element={<Navigate to="/" replace />} />
-            </Routes>
+              </Routes>
+            </Suspense>
             <ToastContainer />
           </NotificationProvider>
         </AuthProvider>

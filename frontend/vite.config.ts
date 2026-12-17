@@ -74,6 +74,18 @@ export default defineConfig({
       },
     }),
   ],
+  build: {
+    rollupOptions: {
+      output: {
+        manualChunks: {
+          "vendor-react": ["react", "react-dom", "react-router-dom"],
+          "vendor-maplibre": ["maplibre-gl", "terra-draw", "terra-draw-maplibre-gl-adapter"],
+          "vendor-recharts": ["recharts"],
+          "vendor-three": ["three"],
+        },
+      },
+    },
+  },
   test: {
     environment: "jsdom",
     globals: true,
