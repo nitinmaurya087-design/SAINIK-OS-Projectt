@@ -276,4 +276,72 @@ describe("FieldReportPage QR & Voice Fallbacks", () => {
     expect(stopMock).toHaveBeenCalled();
     delete (window as unknown as { BarcodeDetector?: unknown }).BarcodeDetector;
   });
+
+  it("uses latest loaded assets even when Scan QR starts before assetsApi.list resolves", async () => {
+    let resolveAssets!: (value: Asset[]) => void;
+    vi.spyOn(assetsApi, "list").mockImplementation(
+      () =>
+        new Promise<Asset[]>((resolve) => {
+          resolveAssets = resolve;
+        })
+    );
+
+    const stopMock = vi.fn();
+    const fakeStream = {
+      getTracks: () => [{ stop: stopMock }],
+      getVideoTracks: () => [{ getSettings: () => ({ deviceId: "cam-1" }) }],
+    } as unknown as MediaStream;
+
+    Object.defineProperty(navigator, "mediaDevices", {
+      configurable: true,
+      value: {
+        getUserMedia: vi.fn().mockResolvedValue(fakeStream),
+        enumerateDevices: vi.fn().mockResolvedValue([
+          { kind: "videoinput", deviceId: "cam-1", label: "Rear Camera" },
+        ]),
+      },
+    });
+    vi.spyOn(HTMLMediaElement.prototype, "play").mockResolvedValue(undefined);
+    Object.defineProperty(HTMLVideoElement.prototype, "readyState", {
+      configurable: true,
+      get: () => 4,
+    });
+
+    const detectMock = vi.fn().mockResolvedValue([
+      { rawValue: '{"v":1,"id":1,"code":"SNK-01","sig":"a87f2fe421504624"}' },
+    ]);
+    (window as unknown as { BarcodeDetector?: unknown }).BarcodeDetector = class {
+      detect = detectMock;
+    };
+
+    render(
+      <MemoryRouter>
+        <FieldReportPage />
+      </MemoryRouter>
+    );
+
+    // Start Scan QR BEFORE assets finish loading
+    fireEvent.click(screen.getByRole("button", { name: /scan qr/i }));
+    expect(await screen.findByText(/live qr camera scanner \(barcodedetector\)/i)).toBeInTheDocument();
+
+    // Now resolve assets with SNK-01
+    resolveAssets(ASSETS);
+    await screen.findByRole("option", { name: /SNK-01/i });
+
+    // Wait for scanner interval to decode SNK-01 using latest assetsRef
+    await vi.waitFor(
+      () => {
+        expect(pushToast).toHaveBeenCalledWith(
+          expect.objectContaining({
+            title: "Asset Selected",
+            message: "SNK-01 — Vajra APC-01",
+            variant: "success",
+          })
+        );
+      },
+      { timeout: 4000 }
+    );
+    expect(stopMock).toHaveBeenCalled();
+    delete (window as unknown as { BarcodeDetector?: unknown }).BarcodeDetector;
+  });
 });

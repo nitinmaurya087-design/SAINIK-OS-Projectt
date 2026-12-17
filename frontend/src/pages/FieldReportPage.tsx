@@ -66,6 +66,8 @@ export const FieldReportPage: React.FC = () => {
   } = useNotifications();
 
   const [assets, setAssets] = useState<Asset[]>([]);
+  const assetsRef = useRef<Asset[]>([]);
+  assetsRef.current = assets;
   const [loadingAssets, setLoadingAssets] = useState(true);
   const [loadError, setLoadError] = useState<string | null>(null);
 
@@ -245,7 +247,16 @@ export const FieldReportPage: React.FC = () => {
           return false;
         }
       }
-      const found = assets.find((a) => a.code.toLowerCase() === code.toLowerCase());
+      const currentAssets = assetsRef.current;
+      if (currentAssets.length === 0) {
+        pushToast({
+          title: "Assets Still Loading",
+          message: "Asset list is still loading. Please hold QR steady for a moment.",
+          variant: "info",
+        });
+        return false;
+      }
+      const found = currentAssets.find((a) => a.code.toLowerCase() === code.toLowerCase());
       if (found) {
         if (expectedId !== null && found.id !== expectedId) {
           pushToast({
@@ -271,8 +282,11 @@ export const FieldReportPage: React.FC = () => {
       });
       return false;
     },
-    [assets, pushToast]
+    [pushToast]
   );
+
+  const applyDecodedQrRef = useRef(applyDecodedQr);
+  applyDecodedQrRef.current = applyDecodedQr;
 
   const handleQrApply = () => {
     applyDecodedQr(qrInput);
@@ -363,7 +377,7 @@ export const FieldReportPage: React.FC = () => {
           (value !== lastScannedRef.current.value || now - lastScannedRef.current.at > 2500)
         ) {
           lastScannedRef.current = { value, at: now };
-          if (applyDecodedQr(value)) {
+          if (applyDecodedQrRef.current(value)) {
             stopCameraScanner();
           }
         }
