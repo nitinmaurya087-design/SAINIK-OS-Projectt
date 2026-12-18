@@ -104,6 +104,7 @@ export const FieldReportPage: React.FC = () => {
   const canvasRef = useRef<HTMLCanvasElement | null>(null);
   const streamRef = useRef<MediaStream | null>(null);
   const scanTimerRef = useRef<number | null>(null);
+  const mountedRef = useRef(true);
   const lastScannedRef = useRef<{ value: string; at: number }>({ value: "", at: 0 });
 
   // Optional voice-to-text state (Web Speech API)
@@ -171,7 +172,9 @@ export const FieldReportPage: React.FC = () => {
   }, []);
 
   useEffect(() => {
+    mountedRef.current = true;
     return () => {
+      mountedRef.current = false;
       stopCameraScanner();
       recognitionRef.current?.stop();
     };
@@ -306,12 +309,31 @@ export const FieldReportPage: React.FC = () => {
     try {
       stopCameraScanner();
       setScannerOpen(true);
-      const videoConstraint: MediaTrackConstraints = deviceId
-        ? { deviceId: { exact: deviceId } }
-        : { facingMode: facing };
-      const stream = await navigator.mediaDevices.getUserMedia({
-        video: videoConstraint,
-      });
+      const idealConstraint: MediaTrackConstraints = {
+        facingMode: { ideal: facing },
+        width: { ideal: 1280 },
+        height: { ideal: 720 },
+      };
+      let stream: MediaStream;
+      try {
+        stream = await navigator.mediaDevices.getUserMedia({
+          video: deviceId ? { deviceId: { exact: deviceId } } : idealConstraint,
+        });
+      } catch (constraintErr) {
+        if (
+          deviceId &&
+          constraintErr instanceof DOMException &&
+          constraintErr.name === "OverconstrainedError"
+        ) {
+          stream = await navigator.mediaDevices.getUserMedia({ video: idealConstraint });
+        } else {
+          throw constraintErr;
+        }
+      }
+      if (!mountedRef.current) {
+        stream.getTracks().forEach((t) => t.stop());
+        return;
+      }
       streamRef.current = stream;
       if (videoRef.current) {
         videoRef.current.srcObject = stream;
