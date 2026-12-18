@@ -1,8 +1,9 @@
 import React from "react";
-import { Link } from "react-router-dom";
+import { ArrowUpRight } from "lucide-react";
 import { PublicLayout } from "../../components/PublicLayout";
 import { PageHero } from "../../components/PageHero";
 import { ScrollReveal } from "../../components/MotionPrimitives";
+import { TacticalButton3D, TiltCard3D } from "../../components/Tactical3D";
 
 export const AboutPage: React.FC = () => {
   return (
@@ -33,40 +34,36 @@ export const AboutPage: React.FC = () => {
                 3. <strong>Zero-Trust Portal Separation</strong>: Public visitors explore capabilities freely without ever touching private operational endpoints or dashboards.
               </p>
             </ScrollReveal>
-            <ScrollReveal delayMs={90} className="lg:col-span-6 border border-[#B8B8AF] bg-[#F4F4EF] p-8">
-              <p className="font-mono-tech mb-4 text-xs uppercase tracking-widest text-[#4D5742]">
-                TECHNOLOGY STACK
-              </p>
-              <dl className="space-y-3 text-sm">
-                {[
-                  ["Frontend", "React 18, TypeScript, Tailwind CSS, Vite PWA (Workbox)"],
-                  ["Geospatial & 3D", "MapLibre GL JS, TerraDraw, CesiumJS, Three.js"],
-                  ["Offline Storage", "Dexie / IndexedDB (faults, outbox, syncMeta, photoQueue)"],
-                  ["Backend & DB", "FastAPI, SQLAlchemy, Alembic, PostgreSQL"],
-                  ["Security", "HS256 JWT, TOTP MFA, Commander RBAC, SHA-256 Audit Chain"],
-                ].map(([k, v]) => (
-                  <div key={k} className="border-b border-[#D5D5CD] pb-2.5">
-                    <dt className="font-mono-tech text-[11px] uppercase tracking-wider text-[#555B54]">
-                      {k}
-                    </dt>
-                    <dd className="mt-0.5 font-medium">{v}</dd>
-                  </div>
-                ))}
-              </dl>
-              <div className="mt-6 flex gap-3">
-                <Link
-                  to="/platform"
-                  className="border border-[#101311] px-4 py-2 font-mono-tech text-xs uppercase tracking-wider hover:bg-[#101311] hover:text-[#EAEAE4]"
-                >
-                  Platform Overview
-                </Link>
-                <Link
-                  to="/login"
-                  className="bg-[#101311] px-4 py-2 font-mono-tech text-xs uppercase tracking-wider text-[#EAEAE4] hover:bg-[#3F4A32]"
-                >
-                  Command Portal
-                </Link>
-              </div>
+            <ScrollReveal delayMs={90} className="lg:col-span-6">
+              <TiltCard3D variant="stone" className="border border-[#B8B8AF] bg-[#F4F4EF] p-8">
+                <p className="font-mono-tech mb-4 text-xs uppercase tracking-widest text-[#4D5742]">
+                  TECHNOLOGY STACK
+                </p>
+                <dl className="space-y-3 text-sm">
+                  {[
+                    ["Frontend", "React 18, TypeScript, Tailwind CSS, Vite PWA (Workbox)"],
+                    ["Geospatial & 3D", "MapLibre GL JS, TerraDraw, CesiumJS, Three.js"],
+                    ["Offline Storage", "Dexie / IndexedDB (faults, outbox, syncMeta, photoQueue)"],
+                    ["Backend & DB", "FastAPI, SQLAlchemy, Alembic, PostgreSQL"],
+                    ["Security", "HS256 JWT, TOTP MFA, Commander RBAC, SHA-256 Audit Chain"],
+                  ].map(([k, v]) => (
+                    <div key={k} className="border-b border-[#D5D5CD] pb-2.5">
+                      <dt className="font-mono-tech text-[11px] uppercase tracking-wider text-[#555B54]">
+                        {k}
+                      </dt>
+                      <dd className="mt-0.5 font-medium">{v}</dd>
+                    </div>
+                  ))}
+                </dl>
+                <div className="mt-6 flex flex-wrap gap-3">
+                  <TacticalButton3D to="/platform" variant="ghost" className="py-2.5">
+                    Platform Overview
+                  </TacticalButton3D>
+                  <TacticalButton3D to="/login" variant="olive" className="py-2.5">
+                    Enter Dashboard <ArrowUpRight className="h-3.5 w-3.5" />
+                  </TacticalButton3D>
+                </div>
+              </TiltCard3D>
             </ScrollReveal>
           </div>
         </div>

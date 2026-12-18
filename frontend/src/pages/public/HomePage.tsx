@@ -7,6 +7,7 @@ import {
   Cpu,
   Database,
   FileSpreadsheet,
+  Globe,
   Layers,
   Lock,
   Pause,
@@ -17,10 +18,11 @@ import {
 } from "lucide-react";
 import { HeroOrbitalCanvas } from "../../components/HeroOrbitalCanvas";
 import { InteractivePlatformPreview } from "../../components/InteractivePlatformPreview";
-import { TacticalGlobeShowcase } from "../../components/TacticalGlobeShowcase";
 import { AnimatedCounter, ScrollReveal } from "../../components/MotionPrimitives";
 import { PublicLayout } from "../../components/PublicLayout";
-import { ShowcaseVideoFrame } from "../../components/ShowcaseVideoFrame";
+import { TacticalButton3D, TiltCard3D } from "../../components/Tactical3D";
+import { TacticalGlobeShowcase } from "../../components/TacticalGlobeShowcase";
+import { RouteGlobe } from "../../components/ui/route-globe";
 import { useAuth } from "../../context/AuthContext";
 
 const DOMAIN_PAGES = [
@@ -28,37 +30,43 @@ const DOMAIN_PAGES = [
     code: "01",
     title: "Platform Overview",
     to: "/platform",
+    metric: "11 Modules · FastAPI + React",
     summary: "End-to-end command architecture, 11 integrated modules, and honest offline capability tiers.",
   },
   {
     code: "02",
     title: "Geospatial Intelligence",
     to: "/geospatial",
+    metric: "MapLibre · CesiumJS · Three.js",
     summary: "India-wide MapLibre GL 2D, Esri Hybrid & Terrarium 3D DEM, CesiumJS Globe, Three.js Mesh & GPS.",
   },
   {
     code: "03",
     title: "Field & Fleet Operations",
     to: "/operations",
+    metric: "IndexedDB + FIFO op_id Sync",
     summary: "IndexedDB atomic outbox reporting, signed QR scanning, asset registry, inventory & maintenance.",
   },
   {
     code: "04",
     title: "AI & Intelligence",
     to: "/intelligence",
+    metric: "GO / CAUTION / NO-GO",
     summary: "Readiness Planner, grounded Manual RAG Assistant, What-If simulator, and predictive asset risk.",
   },
   {
     code: "05",
     title: "Security & RBAC",
     to: "/security-overview",
+    metric: "JWT + TOTP MFA + SHA-256",
     summary: "Strict JWT startup validation, TOTP MFA, unit-scoped privacy, SHA-256 audit chain & diagnostics.",
   },
   {
     code: "06",
-    title: "Media & Demonstrations",
+    title: "Master Walkthrough",
     to: "/media",
-    summary: "Live-system recordings and verified screenshots across every SAINIK OS operational module.",
+    metric: "1080p Continuous Demo",
+    summary: "Watch the single continuous end-to-end SAINIK OS product walkthrough and screenshot archive.",
   },
 ];
 
@@ -68,22 +76,34 @@ const CORE_MODULES = [
     code: "MOD-01",
     title: "Asset Registry & Readiness",
     status: "IMPLEMENTED",
+    kvs: [
+      ["Fleet Scope", "20+ Seeded Assets"],
+      ["Scoring", "GREEN / YELLOW / RED"],
+    ],
     detail:
-      "Track 20+ tactical assets with unit ownership, versioned state, live operational/faulty/maintenance ratios, and automated readiness scoring.",
+      "Track tactical assets with unit ownership, versioned state, live operational/faulty/maintenance ratios, and automated readiness scoring.",
   },
   {
     icon: <Wrench className="h-4 w-4 text-[#4D5742]" />,
     code: "MOD-02",
     title: "Fault Triage & Maintenance",
     status: "IMPLEMENTED",
+    kvs: [
+      ["Severity", "Low → Critical Triage"],
+      ["Authorization", "Commander-Gated Ops"],
+    ],
     detail:
-      "End-to-end fault reporting (low to critical), Commander-authorized maintenance work orders, and automatic asset status restoration on completion.",
+      "End-to-end fault reporting, Commander-authorized maintenance work orders, and automatic asset status restoration on completion.",
   },
   {
     icon: <Layers className="h-4 w-4 text-[#4D5742]" />,
     code: "MOD-03",
     title: "Unit-Scoped Inventory",
     status: "IMPLEMENTED",
+    kvs: [
+      ["Movements", "Reserve / Issue / Return"],
+      ["Isolation", "Strict Unit Scope"],
+    ],
     detail:
       "Depot stock ledger with adjustment, reserve, issue, and return movements, low-stock radar, 30-day forecast, and strict unit-scope isolation.",
   },
@@ -92,14 +112,22 @@ const CORE_MODULES = [
     code: "MOD-04",
     title: "Reports, CSV & PDF Exports",
     status: "IMPLEMENTED",
+    kvs: [
+      ["CSV Streams", "5 Operational Tables"],
+      ["Briefings", "Pure-Python PDF"],
+    ],
     detail:
-      "PostgreSQL-computed readiness summaries, 5 downloadable CSV reports (Assets, Faults, Inventory, Maintenance, Audit), and pure-Python PDF exports.",
+      "PostgreSQL-computed readiness summaries, 5 downloadable CSV reports (Assets, Faults, Inventory, Maintenance, Audit), and PDF exports.",
   },
   {
     icon: <QrCode className="h-4 w-4 text-[#4D5742]" />,
     code: "MOD-05",
     title: "Signed QR & Optical Scan",
     status: "IMPLEMENTED",
+    kvs: [
+      ["Integrity", "HMAC-Signed Payload"],
+      ["Scanner", "BarcodeDetector + jsQR"],
+    ],
     detail:
       "HMAC-signed asset QR generation and live camera scanning via BarcodeDetector + jsQR fallback with strict payload validation and track cleanup.",
   },
@@ -108,6 +136,10 @@ const CORE_MODULES = [
     code: "MOD-06",
     title: "Advisory AI & Diagnostics",
     status: "IMPLEMENTED",
+    kvs: [
+      ["RAG Engine", "TF-IDF Grounded Docs"],
+      ["Anomalies", "IsolationForest Scan"],
+    ],
     detail:
       "TF-IDF manual RAG assistant, zero-mutation What-If simulator, IsolationForest anomaly scan, and Commander-only system diagnostics.",
   },
@@ -191,21 +223,14 @@ export const HomePage: React.FC = () => {
               offline synchronization into a single verifiable command system.
             </p>
             <div className="flex flex-wrap items-center gap-4 lg:col-span-6 lg:justify-end">
-              <button
-                type="button"
-                onClick={scrollToStory}
-                className="inline-flex items-center gap-2 border border-[#344238] bg-[#131815] px-6 py-3.5 font-mono-tech text-xs uppercase tracking-wider text-[#E7EBDD] transition hover:border-[#79845A]"
-              >
+              <TacticalButton3D onClick={scrollToStory} variant="dark">
                 Explore Platform <ArrowDown className="h-3.5 w-3.5" />
-              </button>
-              <Link
-                to={portalTarget}
-                className="inline-flex items-center gap-2 bg-[#E7EBDD] px-6 py-3.5 font-mono-tech text-xs font-semibold uppercase tracking-wider text-[#080A09] transition hover:bg-[#D6BA82]"
-              >
+              </TacticalButton3D>
+              <TacticalButton3D to={portalTarget} variant="primary">
                 <Lock className="h-3.5 w-3.5" />
-                {token ? "Enter Dashboard" : "Enter Dashboard"}
+                Enter Dashboard
                 <ArrowUpRight className="h-3.5 w-3.5" />
-              </Link>
+              </TacticalButton3D>
             </div>
           </div>
         </div>
@@ -249,7 +274,67 @@ export const HomePage: React.FC = () => {
         </div>
       </section>
 
-      {/* 2. Section 01 — The Operational Gap (Warm Stone) */}
+      {/* 1B. Interactive 3D Tactical Route Globe (India Theater Network) */}
+      <section className="border-b border-[#232B26] bg-[#060807] text-[#E7EBDD]">
+        <div className="mx-auto grid max-w-[1360px] grid-cols-1 items-center gap-10 px-5 py-16 sm:px-10 lg:grid-cols-12 lg:py-20">
+          <div className="lg:col-span-5 space-y-6">
+            <ScrollReveal>
+              <p className="font-mono-tech text-xs uppercase tracking-[0.22em] text-[#D6BA82]">
+                INTERACTIVE 3D NETWORK MAP · DRAG TO SPIN
+              </p>
+              <h2 className="font-display mt-2 text-3xl font-bold leading-tight sm:text-5xl">
+                India-Wide Tactical Command Mesh
+              </h2>
+              <p className="mt-4 text-sm leading-relaxed text-[#A7B09F]">
+                Drag the 3D dotted globe to inspect real-time telemetry routes radiating from
+                New Delhi HQ across Leh, Srinagar, Jaisalmer, Tezpur, Pune, Mumbai, Bengaluru,
+                Chennai, Visakhapatnam, and Port Blair.
+              </p>
+            </ScrollReveal>
+
+            <div className="grid grid-cols-2 gap-3 border-y border-[#232B26] py-4 font-mono-tech text-xs">
+              <div>
+                <span className="block text-[10px] text-[#79845A]">PRIMARY HUB</span>
+                <span className="mt-1 block text-[#E7EBDD]">New Delhi (28.61°N)</span>
+              </div>
+              <div>
+                <span className="block text-[10px] text-[#79845A]">ACTIVE NODES</span>
+                <span className="mt-1 block text-[#D6BA82]">10 Sector Links</span>
+              </div>
+              <div>
+                <span className="block text-[10px] text-[#79845A]">GIS ENGINES</span>
+                <span className="mt-1 block text-[#E7EBDD]">MapLibre + CesiumJS</span>
+              </div>
+              <div>
+                <span className="block text-[10px] text-[#79845A]">OFFLINE 3D</span>
+                <span className="mt-1 block text-[#E7EBDD]">Three.js Mesh Ready</span>
+              </div>
+            </div>
+
+            <div className="flex flex-wrap gap-3">
+              <TacticalButton3D to="/geospatial" variant="olive">
+                <Globe className="h-3.5 w-3.5" /> Explore ForceView GIS
+              </TacticalButton3D>
+              <TacticalButton3D to="/media" variant="dark">
+                Watch Walkthrough <ArrowUpRight className="h-3.5 w-3.5" />
+              </TacticalButton3D>
+            </div>
+          </div>
+
+          <div className="lg:col-span-7">
+            <TiltCard3D variant="dark" intensity={4} className="border border-[#232B26] bg-[#080A09]">
+              <div className="relative h-[380px] w-full sm:h-[460px]">
+                <RouteGlobe motion={motionPaused ? "reduced" : "full"} />
+                <div className="pointer-events-none absolute left-4 top-4 border border-[#232B26] bg-[#080A09]/85 px-3 py-1.5 font-mono-tech text-[10px] uppercase tracking-wider text-[#A7B09F]">
+                  DRAG GLOBE TO ROTATE · HOVER NODES FOR READINESS
+                </div>
+              </div>
+            </TiltCard3D>
+          </div>
+        </div>
+      </section>
+
+      {/* 2. Section 01 — The Operational Gap (Warm Stone with 3D Tilt Cards) */}
       <section
         id="platform-story"
         className="border-b border-[#C8C8C0] bg-[#EAEAE4] text-[#101311]"
@@ -272,30 +357,68 @@ export const HomePage: React.FC = () => {
             </div>
           </ScrollReveal>
 
-          <div className="grid grid-cols-1 gap-px border border-[#C8C8C0] bg-[#C8C8C0] md:grid-cols-3">
+          <div className="grid grid-cols-1 gap-6 md:grid-cols-3">
             {[
               {
                 step: "01 · SENSE & CAPTURE",
                 title: "Field Technicians Never Lose Data Offline",
+                kv: [
+                  ["Persistence", "Dexie IndexedDB"],
+                  ["Scope", "Faults + Photos + QR"],
+                ],
                 body: "Fault reports, QR asset lookups, and photo attachments persist atomically in IndexedDB even when network links fail completely.",
+                ctaTo: "/operations",
+                ctaLabel: "Field Architecture",
               },
               {
                 step: "02 · SYNCHRONIZE & TRIAGE",
                 title: "Idempotent Sync Without Duplicate Records",
+                kv: [
+                  ["Ordering", "Strict FIFO Batch"],
+                  ["Dedup Key", "UUID op_id Ledger"],
+                ],
                 body: "Reconnecting flushes queued operations in strict FIFO order using unique UUID op_id keys and optimistic version conflict resolution.",
+                ctaTo: "/platform",
+                ctaLabel: "Sync Protocol",
               },
               {
                 step: "03 · COMMAND & DECIDE",
                 title: "Unified Geospatial & Readiness Picture",
+                kv: [
+                  ["2D / 3D GIS", "MapLibre + Cesium"],
+                  ["Exports", "5 CSV + PDF + Audit"],
+                ],
                 body: "Commanders inspect 2D/3D asset positions, authorize depot maintenance, track unit-scoped spares, and export audit-verified reports.",
+                ctaTo: "/geospatial",
+                ctaLabel: "Geospatial View",
               },
             ].map((item, idx) => (
-              <ScrollReveal key={item.step} delayMs={idx * 90} className="bg-[#F2F2ED] p-8">
-                <p className="font-mono-tech text-[11px] uppercase tracking-[0.18em] text-[#4D5742]">
-                  {item.step}
-                </p>
-                <h3 className="font-display mt-4 text-2xl font-bold">{item.title}</h3>
-                <p className="mt-3 text-sm leading-relaxed text-[#3D433C]">{item.body}</p>
+              <ScrollReveal key={item.step} delayMs={idx * 90}>
+                <TiltCard3D
+                  variant="stone"
+                  className="flex h-full flex-col justify-between border border-[#B8B8AF] bg-[#F4F4EF] p-7 shadow-[0_14px_30px_-16px_rgba(16,19,17,0.25)]"
+                >
+                  <div>
+                    <p className="font-mono-tech text-[11px] uppercase tracking-[0.18em] text-[#4D5742]">
+                      {item.step}
+                    </p>
+                    <h3 className="font-display mt-3 text-2xl font-bold">{item.title}</h3>
+                    <p className="mt-3 text-sm leading-relaxed text-[#3D433C]">{item.body}</p>
+                    <dl className="mt-5 grid grid-cols-2 gap-3 border-t border-[#D5D5CD] pt-4 font-mono-tech text-[11px]">
+                      {item.kv.map(([k, v]) => (
+                        <div key={k}>
+                          <dt className="text-[10px] uppercase text-[#555B54]">{k}</dt>
+                          <dd className="mt-0.5 font-semibold text-[#101311]">{v}</dd>
+                        </div>
+                      ))}
+                    </dl>
+                  </div>
+                  <div className="mt-6">
+                    <TacticalButton3D to={item.ctaTo} variant="ghost" className="w-full py-2.5">
+                      {item.ctaLabel} <ArrowRight className="h-3.5 w-3.5" />
+                    </TacticalButton3D>
+                  </div>
+                </TiltCard3D>
               </ScrollReveal>
             ))}
           </div>
@@ -331,157 +454,160 @@ export const HomePage: React.FC = () => {
       {/* 3B. Section 02B — Interactive Orbital Tasking & Operational Timeline */}
       <TacticalGlobeShowcase />
 
-      {/* 4. Section 03 — Geospatial Intelligence Video Showcase (Stone) */}
-      <ShowcaseVideoFrame
-        index="03"
-        eyebrow="GEOSPATIAL INTELLIGENCE · 2D & 3D"
-        title="India-Wide ForceView GIS, CesiumJS Globe & Three.js Mesh"
-        description="Switch between MapLibre 2D, Esri Satellite/Hybrid, OpenTopoMap terrain, CesiumJS 3D Globe, and Three.js 3D Tactical Mesh. Draw TerraDraw AOIs for spatial asset analysis and locate devices via HTTPS GPS."
-        videoSrc="/media/geospatial-india.mp4"
-        posterSrc="/media/geospatial-india-poster.jpg"
-        theme="stone"
-        highlights={[
-          "MapLibre 2D + Esri Satellite/Hybrid + OpenTopoMap + Terrarium 3D DEM",
-          "CesiumJS 3D Globe & Three.js 3D Tactical Mesh (Three.js precached offline)",
-          "TerraDraw Polygon/Box AOI creation & spatial asset readiness analysis",
-          "Honest limitation: external map/satellite imagery tiles require internet connectivity",
-        ]}
-        specs={[
-          { label: "2D Map Engine", value: "MapLibre GL JS 4.7 + TerraDraw" },
-          { label: "3D Engines", value: "CesiumJS 1.148 Globe & Three.js Mesh" },
-          { label: "Device Location", value: "HTTPS Geolocation API (maximumAge: 0)" },
-          { label: "Offline Map Mode", value: "Cached assets/AOIs + Three.js 3D Mesh" },
-        ]}
-      />
-
-      {/* 5. Section 04 — Offline-First Field & QR Video Showcase (Dark) */}
-      <ShowcaseVideoFrame
-        index="04"
-        eyebrow="EDGE RESILIENCE · FIELD & QR"
-        title="Zero-Connectivity Field Reporting & Signed QR Scanning"
-        description="Technicians scan HMAC-signed asset QR tags via live camera (BarcodeDetector + jsQR fallback), log faults offline into Dexie IndexedDB, and sync automatically on reconnect without duplicates."
-        videoSrc="/media/field-offline.mp4"
-        posterSrc="/media/field-offline-poster.jpg"
-        theme="dark"
-        highlights={[
-          "Atomic IndexedDB write across local faults, outbox, and photoQueue tables",
-          "UUID op_id idempotency prevents duplicate faults on unstable networks",
-          "Optical QR scanning with automatic camera track cleanup on close/unmount",
-          "Workbox PWA precaches app shell for reliable offline reloads",
-        ]}
-        specs={[
-          { label: "Local Storage", value: "Dexie 4.4 IndexedDB (atomic transactions)" },
-          { label: "QR Engines", value: "Native BarcodeDetector + jsQR fallback" },
-          { label: "Sync Protocol", value: "FIFO Push / Cursor Pull with Conflict UI" },
-          { label: "PWA Precache", value: "Workbox GenerateSW (47 static entries)" },
-        ]}
-      />
-
-      {/* 6. Section 05 — Core Operational Modules Grid (Stone) */}
+      {/* 4. Section 03 — Master Product Walkthrough Showcase Card (Stone, single link to /media) */}
       <section className="border-b border-[#C8C8C0] bg-[#EAEAE4] text-[#101311]">
+        <div className="mx-auto max-w-[1360px] px-5 py-20 sm:px-10">
+          <TiltCard3D
+            variant="stone"
+            intensity={4}
+            className="border border-[#B8B8AF] bg-[#F4F4EF] p-8 shadow-[0_18px_40px_-20px_rgba(16,19,17,0.3)] sm:p-10"
+          >
+            <div className="grid grid-cols-1 items-center gap-8 lg:grid-cols-12">
+              <div className="lg:col-span-6">
+                <p className="font-mono-tech text-xs uppercase tracking-[0.22em] text-[#4D5742]">
+                  [ 03 ] COMPLETE END-TO-END DEMONSTRATION
+                </p>
+                <h2 className="font-display mt-3 text-3xl font-bold sm:text-4xl">
+                  One Continuous 1080p Platform Walkthrough
+                </h2>
+                <p className="mt-3 text-sm leading-relaxed text-[#3D433C]">
+                  Explore the complete SAINIK OS platform in one continuous product walkthrough—from
+                  login and Commander KPIs to MapLibre 2D, Cesium 3D, QR scanning, Offline Sync,
+                  AI Readiness, Security Audit, and Reports.
+                </p>
+                <div className="mt-6 flex flex-wrap gap-3">
+                  <TacticalButton3D to="/media" variant="olive">
+                    <Play className="h-3.5 w-3.5" /> Open Master Walkthrough
+                  </TacticalButton3D>
+                  <TacticalButton3D to={portalTarget} variant="ghost">
+                    Enter Dashboard <ArrowUpRight className="h-3.5 w-3.5" />
+                  </TacticalButton3D>
+                </div>
+              </div>
+              <div className="lg:col-span-6">
+                <Link to="/media" className="group relative block overflow-hidden border border-[#101311] bg-[#080A09]">
+                  <img
+                    src="/media/sainik-os-complete-walkthrough-poster.jpg"
+                    alt="SAINIK OS Complete Product Walkthrough preview"
+                    loading="lazy"
+                    width={1920}
+                    height={1080}
+                    className="aspect-video w-full object-cover transition duration-300 group-hover:scale-[1.02]"
+                  />
+                  <span className="absolute bottom-4 right-4 inline-flex items-center gap-2 border border-[#C9D0BE] bg-[#E7EBDD] px-4 py-2 font-mono-tech text-[11px] font-semibold uppercase tracking-wider text-[#080A09] shadow-lg">
+                    <Play className="h-3.5 w-3.5 fill-current" /> Watch on Media Page
+                  </span>
+                </Link>
+              </div>
+            </div>
+          </TiltCard3D>
+        </div>
+      </section>
+
+      {/* 5. Section 05 — Core Operational Modules Grid (Dark with 3D Tilt Cards) */}
+      <section className="border-b border-[#232B26] bg-[#080A09] text-[#E7EBDD]">
         <div className="mx-auto max-w-[1360px] px-5 py-20 sm:px-10 sm:py-24">
           <ScrollReveal>
-            <div className="mb-12 flex flex-col justify-between gap-4 border-b border-[#C8C8C0] pb-8 lg:flex-row lg:items-end">
+            <div className="mb-12 flex flex-col justify-between gap-4 border-b border-[#232B26] pb-8 lg:flex-row lg:items-end">
               <div>
-                <p className="font-mono-tech text-xs uppercase tracking-[0.22em] text-[#4D5742]">
-                  [ 05 ] IMPLEMENTED CAPABILITIES
+                <p className="font-mono-tech text-xs uppercase tracking-[0.22em] text-[#79845A]">
+                  [ 04 ] IMPLEMENTED CAPABILITIES
                 </p>
                 <h2 className="font-display mt-3 text-3xl font-bold sm:text-5xl">
                   Built on Real Production Modules
                 </h2>
               </div>
-              <p className="max-w-md text-sm text-[#3D433C]">
+              <p className="max-w-md text-sm text-[#A7B09F]">
                 Every capability below is implemented in the live FastAPI + PostgreSQL + React
                 codebase with automated regression coverage.
               </p>
             </div>
           </ScrollReveal>
 
-          <div className="grid grid-cols-1 gap-px border border-[#C8C8C0] bg-[#C8C8C0] sm:grid-cols-2 lg:grid-cols-3">
+          <div className="grid grid-cols-1 gap-6 sm:grid-cols-2 lg:grid-cols-3">
             {CORE_MODULES.map((mod, idx) => (
-              <ScrollReveal key={mod.code} delayMs={idx * 60} className="bg-[#F2F2ED] p-7">
-                <div className="mb-4 flex items-center justify-between">
-                  <span className="flex h-8 w-8 items-center justify-center border border-[#C8C8C0] bg-[#EAEAE4]">
-                    {mod.icon}
-                  </span>
-                  <span className="font-mono-tech border border-[#4D5742]/40 px-2 py-0.5 text-[10px] text-[#4D5742]">
-                    {mod.status}
-                  </span>
-                </div>
-                <p className="font-mono-tech text-[10px] uppercase tracking-[0.18em] text-[#555B54]">
-                  {mod.code}
-                </p>
-                <h3 className="font-display mt-1 text-lg font-bold">{mod.title}</h3>
-                <p className="mt-2 text-xs leading-relaxed text-[#3D433C]">{mod.detail}</p>
+              <ScrollReveal key={mod.code} delayMs={idx * 60}>
+                <TiltCard3D
+                  variant="dark"
+                  className="flex h-full flex-col justify-between border border-[#232B26] bg-[#0B0E0C] p-7 shadow-[0_18px_40px_-20px_rgba(0,0,0,0.8)]"
+                >
+                  <div>
+                    <div className="mb-4 flex items-center justify-between">
+                      <span className="flex h-9 w-9 items-center justify-center border border-[#344238] bg-[#131815]">
+                        {mod.icon}
+                      </span>
+                      <span className="font-mono-tech border border-[#79845A]/50 bg-[#141A16] px-2.5 py-0.5 text-[10px] text-[#D6BA82]">
+                        {mod.status}
+                      </span>
+                    </div>
+                    <p className="font-mono-tech text-[10px] uppercase tracking-[0.18em] text-[#79845A]">
+                      {mod.code}
+                    </p>
+                    <h3 className="font-display mt-1 text-lg font-bold text-[#E7EBDD]">
+                      {mod.title}
+                    </h3>
+                    <p className="mt-2 text-xs leading-relaxed text-[#A7B09F]">{mod.detail}</p>
+                  </div>
+                  <dl className="mt-5 grid grid-cols-2 gap-3 border-t border-[#232B26] pt-4 font-mono-tech text-[10px]">
+                    {mod.kvs.map(([k, v]) => (
+                      <div key={k}>
+                        <dt className="uppercase text-[#79845A]">{k}</dt>
+                        <dd className="mt-0.5 text-[#E7EBDD]">{v}</dd>
+                      </div>
+                    ))}
+                  </dl>
+                </TiltCard3D>
               </ScrollReveal>
             ))}
           </div>
         </div>
       </section>
 
-      {/* 7. Section 06 — AI & Security Video Showcase (Dark) */}
-      <ShowcaseVideoFrame
-        index="06"
-        eyebrow="INTELLIGENCE & ZERO-TRUST SECURITY"
-        title="Grounded RAG Assistant, Audit Chain & Unit-Scoped Privacy"
-        description="Combine local TF-IDF manual guidance, zero-mutation What-If readiness simulations, and IsolationForest anomaly scans with strict JWT validation, TOTP MFA, and tamper-evident SHA-256 audit logs."
-        videoSrc="/media/intelligence-security.mp4"
-        posterSrc="/media/intelligence-security-poster.jpg"
-        theme="dark"
-        highlights={[
-          "Production JWT startup guard rejects missing, default, or <32-char secrets",
-          "Commander vs Technician RBAC with strict unit-scoped inventory & asset privacy",
-          "Tamper-evident SHA-256 audit hash chain & Commander-only /security/diagnostics",
-          "Grounded TF-IDF manual RAG assistant with source citations & What-If simulator",
-        ]}
-        specs={[
-          { label: "Authentication", value: "HS256 JWT + bcrypt + Optional TOTP MFA" },
-          { label: "Audit Trail", value: "SHA-256 Chained Ledger + CSV Export" },
-          { label: "Privacy Model", value: "Unit-Scope Filtering + Visibility Grants" },
-          { label: "AI Engine", value: "Local TF-IDF RAG + IsolationForest" },
-        ]}
-      />
-
-      {/* 8. Section 07 — Complete Architecture Directory & Deliberate Dashboard Entry (Stone -> Dark) */}
+      {/* 6. Section 07 — Complete Architecture Directory (Stone with 3D Tilt Cards) */}
       <section className="border-b border-[#C8C8C0] bg-[#EAEAE4] text-[#101311]">
         <div className="mx-auto max-w-[1360px] px-5 py-20 sm:px-10">
           <ScrollReveal>
             <div className="mb-10 flex flex-col justify-between gap-4 border-b border-[#C8C8C0] pb-6 lg:flex-row lg:items-end">
               <div>
                 <p className="font-mono-tech text-xs uppercase tracking-[0.22em] text-[#4D5742]">
-                  [ 07 ] EXPLORE THE PLATFORM
+                  [ 05 ] EXPLORE THE PLATFORM
                 </p>
                 <h2 className="font-display mt-3 text-3xl font-bold sm:text-5xl">
                   Explore by Operational Domain
                 </h2>
               </div>
-              <Link
-                to="/contact"
-                className="font-mono-tech inline-flex items-center gap-2 text-xs font-semibold uppercase tracking-wider text-[#101311] underline underline-offset-4 hover:text-[#4D5742]"
-              >
+              <TacticalButton3D to="/contact" variant="ghost" className="py-2.5">
                 Request Guided Evaluation <ArrowRight className="h-3.5 w-3.5" />
-              </Link>
+              </TacticalButton3D>
             </div>
           </ScrollReveal>
 
-          <div className="grid grid-cols-1 gap-px border border-[#C8C8C0] bg-[#C8C8C0] sm:grid-cols-2 lg:grid-cols-3">
-            {DOMAIN_PAGES.map((p) => (
-              <Link
-                key={p.to}
-                to={p.to}
-                className="group flex flex-col justify-between bg-[#F2F2ED] p-7 transition hover:bg-[#FFFFFF]"
-              >
-                <div>
-                  <span className="font-mono-tech text-xs text-[#4D5742]">[ {p.code} ]</span>
-                  <h3 className="font-display mt-3 text-xl font-bold group-hover:underline">
-                    {p.title}
-                  </h3>
-                  <p className="mt-2 text-xs leading-relaxed text-[#3D433C]">{p.summary}</p>
-                </div>
-                <span className="font-mono-tech mt-6 inline-flex items-center gap-1.5 text-[11px] font-semibold uppercase tracking-wider text-[#101311]">
-                  Open Brief <ArrowRight className="h-3.5 w-3.5 transition group-hover:translate-x-1" />
-                </span>
-              </Link>
+          <div className="grid grid-cols-1 gap-6 sm:grid-cols-2 lg:grid-cols-3">
+            {DOMAIN_PAGES.map((p, idx) => (
+              <ScrollReveal key={p.to} delayMs={idx * 60}>
+                <TiltCard3D
+                  variant="stone"
+                  className="h-full border border-[#B8B8AF] bg-[#F4F4EF] p-7 shadow-[0_14px_30px_-16px_rgba(16,19,17,0.22)]"
+                >
+                  <div className="flex h-full flex-col justify-between">
+                    <div>
+                      <div className="flex items-center justify-between">
+                        <span className="font-mono-tech text-xs text-[#4D5742]">[ {p.code} ]</span>
+                        <span className="font-mono-tech text-[10px] uppercase tracking-wider text-[#555B54]">
+                          {p.metric}
+                        </span>
+                      </div>
+                      <h3 className="font-display mt-3 text-xl font-bold">{p.title}</h3>
+                      <p className="mt-2 text-xs leading-relaxed text-[#3D433C]">{p.summary}</p>
+                    </div>
+                    <div className="mt-6">
+                      <TacticalButton3D to={p.to} variant="ghost" className="w-full py-2.5">
+                        Open Brief <ArrowRight className="h-3.5 w-3.5" />
+                      </TacticalButton3D>
+                    </div>
+                  </div>
+                </TiltCard3D>
+              </ScrollReveal>
             ))}
           </div>
         </div>
@@ -504,20 +630,14 @@ export const HomePage: React.FC = () => {
             </p>
           </div>
           <div className="flex flex-wrap items-center gap-4">
-            <Link
-              to="/contact"
-              className="border border-[#344238] bg-[#131815] px-6 py-3.5 font-mono-tech text-xs uppercase tracking-wider text-[#E7EBDD] transition hover:border-[#79845A]"
-            >
+            <TacticalButton3D to="/contact" variant="dark">
               Contact &amp; Demo
-            </Link>
-            <Link
-              to={portalTarget}
-              className="inline-flex items-center gap-2 bg-[#E7EBDD] px-6 py-3.5 font-mono-tech text-xs font-semibold uppercase tracking-wider text-[#080A09] transition hover:bg-[#D6BA82]"
-            >
+            </TacticalButton3D>
+            <TacticalButton3D to={portalTarget} variant="primary">
               <Lock className="h-3.5 w-3.5" />
               Enter Dashboard
               <ArrowUpRight className="h-3.5 w-3.5" />
-            </Link>
+            </TacticalButton3D>
           </div>
         </div>
       </section>

@@ -1,8 +1,10 @@
 import React from "react";
+import { Play } from "lucide-react";
 import { PublicLayout } from "../../components/PublicLayout";
 import { PageHero } from "../../components/PageHero";
-import { ShowcaseVideoFrame } from "../../components/ShowcaseVideoFrame";
 import { ScrollReveal } from "../../components/MotionPrimitives";
+import { TacticalButton3D, TiltCard3D } from "../../components/Tactical3D";
+import { RouteGlobe } from "../../components/ui/route-globe";
 
 export const GeospatialPage: React.FC = () => {
   return (
@@ -12,30 +14,49 @@ export const GeospatialPage: React.FC = () => {
         eyebrow="GEOSPATIAL INTELLIGENCE · GEOTWIN 3D"
         title="India-Wide Map & Multi-Engine 3D Twin"
         subtitle="Built with MapLibre GL JS, GeoTwin hybrid imagery & Terrarium 3D elevation, CesiumJS Orbital Globe, and Three.js tactical meshes—defaulting to a full India theater view."
-        ctaLabel="Explore Media Gallery"
+        ctaLabel="Watch Master Walkthrough"
         ctaTo="/media"
       />
 
-      <ShowcaseVideoFrame
-        index="02A"
-        eyebrow="LIVE CAPTURE · FORCEVIEW GIS"
-        title="Interactive India Theater & 3D Globe"
-        description="Zoom and pan smoothly across every Indian state and strategic city, switch between OSM, Satellite, GeoTwin Hybrid (roads + boundaries), and Topographic Terrain, or launch CesiumJS 3D."
-        videoSrc="/media/geospatial-india.mp4"
-        posterSrc="/media/geospatial-india-poster.jpg"
-        theme="stone"
-        highlights={[
-          "India-wide default viewport (22.59°N, 78.96°E) with 14 state/city quick jumps",
-          "TerraDraw polygon and bounding-box AOI capture with tactical area analysis",
-          "Automatic tile error recovery with OpenStreetMap fallback",
-        ]}
-        specs={[
-          { label: "2D Mapping", value: "MapLibre GL JS + TerraDraw" },
-          { label: "3D Engines", value: "CesiumJS Globe + Three.js Mesh" },
-          { label: "Elevation DEM", value: "AWS Terrarium Raster-DEM (1.35x)" },
-          { label: "Attribution", value: "OpenStreetMap, Esri World Imagery, OpenTopoMap" },
-        ]}
-      />
+      {/* Interactive RouteGlobe + Specs */}
+      <section className="border-b border-[#C8C8C0] bg-[#EAEAE4] text-[#101311]">
+        <div className="mx-auto grid max-w-[1360px] grid-cols-1 items-center gap-8 px-5 py-16 sm:px-10 lg:grid-cols-12">
+          <div className="lg:col-span-5 space-y-4">
+            <p className="font-mono-tech text-xs uppercase tracking-[0.2em] text-[#4D5742]">
+              02A · INTERACTIVE 3D GLOBE &amp; FORCEVIEW GIS
+            </p>
+            <h2 className="font-display text-3xl font-bold">
+              Multi-Engine 2D &amp; 3D Spatial Awareness
+            </h2>
+            <p className="text-sm leading-relaxed text-[#3D433C]">
+              Zoom smoothly across every Indian state and strategic city, switch between OSM,
+              Satellite, GeoTwin Hybrid, and Topographic Terrain, or launch CesiumJS 3D and
+              offline Three.js Tactical Mesh.
+            </p>
+            <dl className="grid grid-cols-2 gap-3 border-y border-[#C8C8C0] py-4 font-mono-tech text-[11px]">
+              <div><dt className="text-[#555B54]">2D MAPPING</dt><dd className="font-semibold">MapLibre + TerraDraw</dd></div>
+              <div><dt className="text-[#555B54]">3D ENGINES</dt><dd className="font-semibold">CesiumJS + Three.js</dd></div>
+              <div><dt className="text-[#555B54]">ELEVATION DEM</dt><dd className="font-semibold">Terrarium 1.35x</dd></div>
+              <div><dt className="text-[#555B54]">GPS LOCATE</dt><dd className="font-semibold">HTTPS Geolocation</dd></div>
+            </dl>
+            <div className="flex flex-wrap gap-3 pt-2">
+              <TacticalButton3D to="/media" variant="olive">
+                <Play className="h-3.5 w-3.5" /> Watch Full Demo
+              </TacticalButton3D>
+              <TacticalButton3D to="/login" variant="ghost">
+                Enter Dashboard
+              </TacticalButton3D>
+            </div>
+          </div>
+          <div className="lg:col-span-7">
+            <TiltCard3D variant="dark" intensity={4} className="border border-[#101311] bg-[#080A09]">
+              <div className="h-[360px] w-full sm:h-[420px]">
+                <RouteGlobe />
+              </div>
+            </TiltCard3D>
+          </div>
+        </div>
+      </section>
 
       <section className="border-b border-[#232B26] bg-[#080A09] text-[#E7EBDD]">
         <div className="mx-auto max-w-[1360px] px-5 py-20 sm:px-10">
@@ -61,20 +82,22 @@ export const GeospatialPage: React.FC = () => {
               },
             ].map((shot, i) => (
               <ScrollReveal key={shot.title} delayMs={i * 80}>
-                <figure className="h-full border border-[#232B26] bg-[#0B0E0C]">
-                  <img
-                    src={shot.src}
-                    alt={shot.title}
-                    loading="lazy"
-                    width={1280}
-                    height={720}
-                    className="aspect-video w-full object-cover"
-                  />
-                  <figcaption className="p-4">
-                    <p className="font-display text-sm font-semibold">{shot.title}</p>
-                    <p className="mt-1 text-xs text-[#A7B09F]">{shot.caption}</p>
-                  </figcaption>
-                </figure>
+                <TiltCard3D variant="dark" className="h-full border border-[#232B26] bg-[#0B0E0C]">
+                  <figure>
+                    <img
+                      src={shot.src}
+                      alt={shot.title}
+                      loading="lazy"
+                      width={1280}
+                      height={720}
+                      className="aspect-video w-full object-cover"
+                    />
+                    <figcaption className="p-4">
+                      <p className="font-display text-sm font-semibold">{shot.title}</p>
+                      <p className="mt-1 text-xs text-[#A7B09F]">{shot.caption}</p>
+                    </figcaption>
+                  </figure>
+                </TiltCard3D>
               </ScrollReveal>
             ))}
           </div>

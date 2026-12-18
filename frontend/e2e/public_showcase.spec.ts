@@ -108,4 +108,19 @@ test.describe("SAINIK OS Public Showcase & Responsive QA", () => {
     await enterBtn.click();
     await expect(page).toHaveURL(/\/login$/);
   });
+
+  test("media page displays exactly ONE master walkthrough video player", async ({
+    page,
+  }) => {
+    await page.setViewportSize({ width: 1440, height: 900 });
+    await page.goto("/media", { waitUntil: "domcontentloaded" });
+
+    const videos = page.locator("video");
+    await expect(videos).toHaveCount(1);
+    const src = await videos.first().getAttribute("src");
+    expect(src).toBe("/media/sainik-os-complete-product-walkthrough.mp4");
+    await expect(
+      page.getByText(/Explore the complete SAINIK OS platform in one continuous product walkthrough/i).first(),
+    ).toBeVisible();
+  });
 });
