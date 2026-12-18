@@ -10,7 +10,6 @@ const PUBLIC_NAV = [
   { to: "/intelligence", label: "Intelligence" },
   { to: "/security-overview", label: "Security" },
   { to: "/media", label: "Media" },
-  { to: "/about", label: "About" },
   { to: "/contact", label: "Contact" },
 ];
 
@@ -139,7 +138,6 @@ export const PublicLayout: React.FC<{ children: React.ReactNode }> = ({
               <ul className="space-y-2 text-xs">
                 <li><Link to="/security-overview" className="hover:text-[#E7EBDD]">Security &amp; RBAC</Link></li>
                 <li><Link to="/media" className="hover:text-[#E7EBDD]">Media &amp; Demonstrations</Link></li>
-                <li><Link to="/about" className="hover:text-[#E7EBDD]">About SAINIK OS</Link></li>
                 <li><Link to={portalTarget} className="hover:text-[#E7EBDD]">Commander Portal Login</Link></li>
               </ul>
             </div>

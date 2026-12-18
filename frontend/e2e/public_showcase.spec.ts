@@ -13,8 +13,7 @@ const PUBLIC_ROUTES = [
   { path: "/operations", pattern: /Offline-First Field/i },
   { path: "/intelligence", pattern: /AI & Decision Intelligence/i },
   { path: "/security-overview", pattern: /Security, Access Control/i },
-  { path: "/media", pattern: /Media & Demonstrations/i },
-  { path: "/about", pattern: /Contested, Disconnected Edge/i },
+  { path: "/media", pattern: /Media & Master Walkthrough/i },
   { path: "/contact", pattern: /Contact|Evaluation/i },
 ];
 

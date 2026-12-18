@@ -26,7 +26,6 @@ const OperationsPage = lazy(() => import("./pages/public/OperationsPage").then((
 const IntelligencePage = lazy(() => import("./pages/public/IntelligencePage").then((m) => ({ default: m.IntelligencePage })));
 const SecurityOverviewPage = lazy(() => import("./pages/public/SecurityOverviewPage").then((m) => ({ default: m.SecurityOverviewPage })));
 const MediaPage = lazy(() => import("./pages/public/MediaPage").then((m) => ({ default: m.MediaPage })));
-const AboutPage = lazy(() => import("./pages/public/AboutPage").then((m) => ({ default: m.AboutPage })));
 const ContactPage = lazy(() => import("./pages/public/ContactPage").then((m) => ({ default: m.ContactPage })));
 
 const RouteFallback: React.FC = () => (
@@ -52,7 +51,6 @@ export const App: React.FC = () => {
               <Route path="/intelligence" element={<IntelligencePage />} />
               <Route path="/security-overview" element={<SecurityOverviewPage />} />
               <Route path="/media" element={<MediaPage />} />
-              <Route path="/about" element={<AboutPage />} />
               <Route path="/contact" element={<ContactPage />} />
               <Route path="/login" element={<LoginPage />} />
 
