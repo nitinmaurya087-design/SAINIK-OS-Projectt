@@ -2,6 +2,7 @@ import React from "react";
 import { PublicLayout } from "../../components/PublicLayout";
 import { PageHero } from "../../components/PageHero";
 import { ShowcaseVideoFrame } from "../../components/ShowcaseVideoFrame";
+import { ScrollReveal } from "../../components/MotionPrimitives";
 
 export const IntelligencePage: React.FC = () => {
   return (
@@ -39,42 +40,46 @@ export const IntelligencePage: React.FC = () => {
       <section className="border-b border-[#232B26] bg-[#080A09] text-[#E7EBDD]">
         <div className="mx-auto max-w-[1360px] px-5 py-20 sm:px-10">
           <div className="grid grid-cols-1 gap-6 lg:grid-cols-2">
-            <figure className="border border-[#232B26] bg-[#0B0E0C]">
-              <img
-                src="/media/screens/planner.jpg"
-                alt="Readiness Planner"
-                loading="lazy"
-                width={1280}
-                height={720}
-                className="aspect-video w-full object-cover"
-              />
-              <figcaption className="p-5">
-                <p className="font-display text-base font-semibold">
-                  Advisory Resource Readiness Planner
-                </p>
-                <p className="mt-1 text-xs text-[#A7B09F]">
-                  Commander-only multi-day mission requirement calculator with historical verdict ledger.
-                </p>
-              </figcaption>
-            </figure>
-            <figure className="border border-[#232B26] bg-[#0B0E0C]">
-              <img
-                src="/media/screens/assistant.jpg"
-                alt="Maintenance Assistant & What-If Simulator"
-                loading="lazy"
-                width={1280}
-                height={720}
-                className="aspect-video w-full object-cover"
-              />
-              <figcaption className="p-5">
-                <p className="font-display text-base font-semibold">
-                  Maintenance Assistant &amp; What-If Simulator
-                </p>
-                <p className="mt-1 text-xs text-[#A7B09F]">
-                  Doctrine-cited maintenance Q&amp;A paired with non-destructive readiness simulation.
-                </p>
-              </figcaption>
-            </figure>
+            <ScrollReveal>
+              <figure className="h-full border border-[#232B26] bg-[#0B0E0C]">
+                <img
+                  src="/media/screens/planner.jpg"
+                  alt="Readiness Planner"
+                  loading="lazy"
+                  width={1280}
+                  height={720}
+                  className="aspect-video w-full object-cover"
+                />
+                <figcaption className="p-5">
+                  <p className="font-display text-base font-semibold">
+                    Advisory Resource Readiness Planner
+                  </p>
+                  <p className="mt-1 text-xs text-[#A7B09F]">
+                    Commander-only multi-day mission requirement calculator with historical verdict ledger.
+                  </p>
+                </figcaption>
+              </figure>
+            </ScrollReveal>
+            <ScrollReveal delayMs={90}>
+              <figure className="h-full border border-[#232B26] bg-[#0B0E0C]">
+                <img
+                  src="/media/screens/assistant.jpg"
+                  alt="Maintenance Assistant & What-If Simulator"
+                  loading="lazy"
+                  width={1280}
+                  height={720}
+                  className="aspect-video w-full object-cover"
+                />
+                <figcaption className="p-5">
+                  <p className="font-display text-base font-semibold">
+                    Maintenance Assistant &amp; What-If Simulator
+                  </p>
+                  <p className="mt-1 text-xs text-[#A7B09F]">
+                    Doctrine-cited maintenance Q&amp;A paired with non-destructive readiness simulation.
+                  </p>
+                </figcaption>
+              </figure>
+            </ScrollReveal>
           </div>
         </div>
       </section>

@@ -67,7 +67,7 @@ export const PublicLayout: React.FC<{ children: React.ReactNode }> = ({
               className="inline-flex items-center gap-2 border border-[#79845A] bg-[#79845A] px-4 py-2 font-mono-tech text-[11px] font-semibold uppercase tracking-wider text-[#080A09] transition hover:bg-[#D6BA82]"
             >
               <Lock className="h-3.5 w-3.5" />
-              {token ? "Open Portal" : "Commander Dashboard"}
+              {token ? "Open Dashboard" : "Enter Dashboard"}
             </Link>
             <button
               type="button"

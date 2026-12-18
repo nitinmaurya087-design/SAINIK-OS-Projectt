@@ -2,6 +2,7 @@ import React from "react";
 import { PublicLayout } from "../../components/PublicLayout";
 import { PageHero } from "../../components/PageHero";
 import { ShowcaseVideoFrame } from "../../components/ShowcaseVideoFrame";
+import { ScrollReveal } from "../../components/MotionPrimitives";
 
 const MODULES_MATRIX = [
   { code: "01", name: "Commander Dashboard", tier: "PARTIALLY OFFLINE", summary: "Live fleet readiness KPIs, status charts, and top-risk asset telemetry." },
@@ -59,17 +60,19 @@ export const PlatformPage: React.FC = () => {
             Honest Offline &amp; Online Capability Matrix
           </h2>
           <div className="grid grid-cols-1 gap-px border border-[#232B26] bg-[#232B26] sm:grid-cols-2 lg:grid-cols-3">
-            {MODULES_MATRIX.map((mod) => (
-              <div key={mod.code} className="bg-[#0B0E0C] p-6">
-                <div className="mb-3 flex items-center justify-between">
-                  <span className="font-mono-tech text-xs text-[#79845A]">[{mod.code}]</span>
-                  <span className="font-mono-tech border border-[#344238] px-2 py-0.5 text-[10px] text-[#A7B09F]">
-                    {mod.tier}
-                  </span>
+            {MODULES_MATRIX.map((mod, i) => (
+              <ScrollReveal key={mod.code} delayMs={(i % 3) * 60}>
+                <div className="h-full bg-[#0B0E0C] p-6">
+                  <div className="mb-3 flex items-center justify-between">
+                    <span className="font-mono-tech text-xs text-[#79845A]">[{mod.code}]</span>
+                    <span className="font-mono-tech border border-[#344238] px-2 py-0.5 text-[10px] text-[#A7B09F]">
+                      {mod.tier}
+                    </span>
+                  </div>
+                  <h3 className="font-display text-lg font-semibold">{mod.name}</h3>
+                  <p className="mt-2 text-xs leading-relaxed text-[#A7B09F]">{mod.summary}</p>
                 </div>
-                <h3 className="font-display text-lg font-semibold">{mod.name}</h3>
-                <p className="mt-2 text-xs leading-relaxed text-[#A7B09F]">{mod.summary}</p>
-              </div>
+              </ScrollReveal>
             ))}
           </div>
         </div>

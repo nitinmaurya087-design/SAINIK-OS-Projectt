@@ -2,6 +2,7 @@ import React from "react";
 import { Link } from "react-router-dom";
 import { PublicLayout } from "../../components/PublicLayout";
 import { PageHero } from "../../components/PageHero";
+import { ScrollReveal } from "../../components/MotionPrimitives";
 
 export const AboutPage: React.FC = () => {
   return (
@@ -18,7 +19,7 @@ export const AboutPage: React.FC = () => {
       <section className="border-b border-[#C8C8C0] bg-[#EAEAE4] text-[#101311]">
         <div className="mx-auto max-w-[1360px] px-5 py-20 sm:px-10">
           <div className="grid grid-cols-1 gap-10 lg:grid-cols-12">
-            <div className="lg:col-span-6 space-y-5">
+            <ScrollReveal className="lg:col-span-6 space-y-5">
               <h2 className="font-display text-3xl font-bold">
                 Design Principles
               </h2>
@@ -31,8 +32,8 @@ export const AboutPage: React.FC = () => {
               <p className="text-sm leading-relaxed text-[#3D433C]">
                 3. <strong>Zero-Trust Portal Separation</strong>: Public visitors explore capabilities freely without ever touching private operational endpoints or dashboards.
               </p>
-            </div>
-            <div className="lg:col-span-6 border border-[#B8B8AF] bg-[#F4F4EF] p-8">
+            </ScrollReveal>
+            <ScrollReveal delayMs={90} className="lg:col-span-6 border border-[#B8B8AF] bg-[#F4F4EF] p-8">
               <p className="font-mono-tech mb-4 text-xs uppercase tracking-widest text-[#4D5742]">
                 TECHNOLOGY STACK
               </p>
@@ -66,7 +67,7 @@ export const AboutPage: React.FC = () => {
                   Command Portal
                 </Link>
               </div>
-            </div>
+            </ScrollReveal>
           </div>
         </div>
       </section>

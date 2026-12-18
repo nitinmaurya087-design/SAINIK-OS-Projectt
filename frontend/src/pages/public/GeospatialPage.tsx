@@ -2,6 +2,7 @@ import React from "react";
 import { PublicLayout } from "../../components/PublicLayout";
 import { PageHero } from "../../components/PageHero";
 import { ShowcaseVideoFrame } from "../../components/ShowcaseVideoFrame";
+import { ScrollReveal } from "../../components/MotionPrimitives";
 
 export const GeospatialPage: React.FC = () => {
   return (
@@ -58,21 +59,23 @@ export const GeospatialPage: React.FC = () => {
                 title: "CesiumJS 3D Orbital Globe",
                 caption: "Interactive 3D globe rendering tactical assets and AOI sectors.",
               },
-            ].map((shot) => (
-              <figure key={shot.title} className="border border-[#232B26] bg-[#0B0E0C]">
-                <img
-                  src={shot.src}
-                  alt={shot.title}
-                  loading="lazy"
-                  width={1280}
-                  height={720}
-                  className="aspect-video w-full object-cover"
-                />
-                <figcaption className="p-4">
-                  <p className="font-display text-sm font-semibold">{shot.title}</p>
-                  <p className="mt-1 text-xs text-[#A7B09F]">{shot.caption}</p>
-                </figcaption>
-              </figure>
+            ].map((shot, i) => (
+              <ScrollReveal key={shot.title} delayMs={i * 80}>
+                <figure className="h-full border border-[#232B26] bg-[#0B0E0C]">
+                  <img
+                    src={shot.src}
+                    alt={shot.title}
+                    loading="lazy"
+                    width={1280}
+                    height={720}
+                    className="aspect-video w-full object-cover"
+                  />
+                  <figcaption className="p-4">
+                    <p className="font-display text-sm font-semibold">{shot.title}</p>
+                    <p className="mt-1 text-xs text-[#A7B09F]">{shot.caption}</p>
+                  </figcaption>
+                </figure>
+              </ScrollReveal>
             ))}
           </div>
         </div>

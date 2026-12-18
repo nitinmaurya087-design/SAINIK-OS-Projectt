@@ -2,6 +2,7 @@ import React from "react";
 import { PublicLayout } from "../../components/PublicLayout";
 import { PageHero } from "../../components/PageHero";
 import { ShowcaseVideoFrame } from "../../components/ShowcaseVideoFrame";
+import { ScrollReveal } from "../../components/MotionPrimitives";
 
 export const OperationsPage: React.FC = () => {
   return (
@@ -48,21 +49,23 @@ export const OperationsPage: React.FC = () => {
               { src: "/media/screens/faults.jpg", title: "Fault Management", desc: "Severity triage and Commander-authorized resolution workflow." },
               { src: "/media/screens/inventory.jpg", title: "Inventory & Spares", desc: "Depot stock levels, issue/return movements, and spare-parts radar." },
               { src: "/media/screens/maintenance.jpg", title: "Maintenance Operations", desc: "Depot repair authorization linked directly to open faults." },
-            ].map((s) => (
-              <figure key={s.title} className="border border-[#232B26] bg-[#0B0E0C]">
-                <img
-                  src={s.src}
-                  alt={s.title}
-                  loading="lazy"
-                  width={1280}
-                  height={720}
-                  className="aspect-video w-full object-cover"
-                />
-                <figcaption className="p-4">
-                  <p className="font-display text-sm font-semibold">{s.title}</p>
-                  <p className="mt-1 text-xs text-[#A7B09F]">{s.desc}</p>
-                </figcaption>
-              </figure>
+            ].map((s, i) => (
+              <ScrollReveal key={s.title} delayMs={i * 70}>
+                <figure className="h-full border border-[#232B26] bg-[#0B0E0C]">
+                  <img
+                    src={s.src}
+                    alt={s.title}
+                    loading="lazy"
+                    width={1280}
+                    height={720}
+                    className="aspect-video w-full object-cover"
+                  />
+                  <figcaption className="p-4">
+                    <p className="font-display text-sm font-semibold">{s.title}</p>
+                    <p className="mt-1 text-xs text-[#A7B09F]">{s.desc}</p>
+                  </figcaption>
+                </figure>
+              </ScrollReveal>
             ))}
           </div>
         </div>

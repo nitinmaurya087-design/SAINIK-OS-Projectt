@@ -46,6 +46,30 @@
     transition: opacity 0.65s cubic-bezier(0.22, 1, 0.36, 1),
       transform 0.65s cubic-bezier(0.22, 1, 0.36, 1);
   }
+  @keyframes radar-sweep {
+    from {
+      transform: rotate(0deg);
+    }
+    to {
+      transform: rotate(360deg);
+    }
+  }
+  @keyframes data-flow {
+    from {
+      stroke-dashoffset: 48;
+    }
+    to {
+      stroke-dashoffset: 0;
+    }
+  }
+  .animate-radar-slow {
+    animation: radar-sweep 18s linear infinite;
+    transform-origin: center;
+  }
+  .animate-data-flow {
+    stroke-dasharray: 6 6;
+    animation: data-flow 2.4s linear infinite;
+  }
 }
 
 /* Tactical scrollbars */
