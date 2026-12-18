@@ -92,6 +92,16 @@ test.describe("SAINIK OS Public Showcase & Responsive QA", () => {
     await aiTab.click();
     await expect(page.getByText(/Local RAG Assistant, Anomaly Detection/i)).toBeVisible();
 
+    // TacticalGlobeShowcase sector & timeline interaction
+    const westBtn = page.getByRole("button", { name: /Western Corridor/i });
+    await westBtn.scrollIntoViewIfNeeded();
+    await westBtn.click();
+    await expect(page.getByText(/26\.91°N · 70\.90°E/i)).toBeVisible();
+
+    const day5Btn = page.getByRole("button", { name: /Day 05/i });
+    await day5Btn.click();
+    await expect(page.getByText(/SECTOR: WESTERN CORRIDOR · DAY 05/i)).toBeVisible();
+
     // Enter Dashboard CTA routes to /login (isolated portal entry)
     const enterBtn = page.getByRole("link", { name: /enter dashboard/i }).first();
     await expect(enterBtn).toBeVisible();

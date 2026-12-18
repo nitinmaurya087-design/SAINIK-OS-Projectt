@@ -17,6 +17,7 @@ import {
 } from "lucide-react";
 import { HeroOrbitalCanvas } from "../../components/HeroOrbitalCanvas";
 import { InteractivePlatformPreview } from "../../components/InteractivePlatformPreview";
+import { TacticalGlobeShowcase } from "../../components/TacticalGlobeShowcase";
 import { AnimatedCounter, ScrollReveal } from "../../components/MotionPrimitives";
 import { PublicLayout } from "../../components/PublicLayout";
 import { ShowcaseVideoFrame } from "../../components/ShowcaseVideoFrame";
@@ -326,6 +327,9 @@ export const HomePage: React.FC = () => {
           </ScrollReveal>
         </div>
       </section>
+
+      {/* 3B. Section 02B — Interactive Orbital Tasking & Operational Timeline */}
+      <TacticalGlobeShowcase />
 
       {/* 4. Section 03 — Geospatial Intelligence Video Showcase (Stone) */}
       <ShowcaseVideoFrame
