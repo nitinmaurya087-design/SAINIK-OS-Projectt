@@ -1,0 +1,15 @@
+User-agent: *
+Allow: /
+Disallow: /dashboard
+Disallow: /map
+Disallow: /assets
+Disallow: /faults
+Disallow: /inventory
+Disallow: /maintenance
+Disallow: /planner
+Disallow: /assistant
+Disallow: /security
+Disallow: /reports
+Disallow: /field
+
+Sitemap: https://sainik-os-frontend.vercel.app/sitemap.xml
