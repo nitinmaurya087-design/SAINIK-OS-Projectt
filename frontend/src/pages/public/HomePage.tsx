@@ -22,6 +22,13 @@ import { AnimatedCounter, ScrollReveal } from "../../components/MotionPrimitives
 import { PublicLayout } from "../../components/PublicLayout";
 import { TacticalButton3D, TiltCard3D } from "../../components/Tactical3D";
 import { TacticalGlobeShowcase } from "../../components/TacticalGlobeShowcase";
+import {
+  ArrowMatrixGrid,
+  ChamferedCard3D,
+  DomainPointCloud3D,
+  ParticleStageCanvas,
+  ScrambleText,
+} from "../../components/DefenseVisuals3D";
 import { RouteGlobe } from "../../components/ui/route-globe";
 import { useAuth } from "../../context/AuthContext";
 
@@ -148,6 +155,7 @@ const CORE_MODULES = [
 export const HomePage: React.FC = () => {
   const { token, user } = useAuth();
   const [motionPaused, setMotionPaused] = useState(false);
+  const [activeDomainIdx, setActiveDomainIdx] = useState(0);
 
   const portalTarget = token
     ? user?.role === "commander"
@@ -361,10 +369,11 @@ export const HomePage: React.FC = () => {
             {[
               {
                 step: "01 · SENSE & CAPTURE",
+                variant: "cloud" as const,
                 title: "Field Technicians Never Lose Data Offline",
                 kv: [
-                  ["Persistence", "Dexie IndexedDB"],
-                  ["Scope", "Faults + Photos + QR"],
+                  ["Persistence", "DEXIE INDEXEDDB"],
+                  ["Scope", "FAULTS + PHOTOS + QR"],
                 ],
                 body: "Fault reports, QR asset lookups, and photo attachments persist atomically in IndexedDB even when network links fail completely.",
                 ctaTo: "/operations",
@@ -372,10 +381,11 @@ export const HomePage: React.FC = () => {
               },
               {
                 step: "02 · SYNCHRONIZE & TRIAGE",
+                variant: "wave" as const,
                 title: "Idempotent Sync Without Duplicate Records",
                 kv: [
-                  ["Ordering", "Strict FIFO Batch"],
-                  ["Dedup Key", "UUID op_id Ledger"],
+                  ["Ordering", "STRICT FIFO BATCH"],
+                  ["Dedup Key", "UUID OP_ID LEDGER"],
                 ],
                 body: "Reconnecting flushes queued operations in strict FIFO order using unique UUID op_id keys and optimistic version conflict resolution.",
                 ctaTo: "/platform",
@@ -383,10 +393,11 @@ export const HomePage: React.FC = () => {
               },
               {
                 step: "03 · COMMAND & DECIDE",
+                variant: "radar" as const,
                 title: "Unified Geospatial & Readiness Picture",
                 kv: [
-                  ["2D / 3D GIS", "MapLibre + Cesium"],
-                  ["Exports", "5 CSV + PDF + Audit"],
+                  ["2D / 3D GIS", "MAPLIBRE + CESIUM"],
+                  ["Exports", "5 CSV + PDF + AUDIT"],
                 ],
                 body: "Commanders inspect 2D/3D asset positions, authorize depot maintenance, track unit-scoped spares, and export audit-verified reports.",
                 ctaTo: "/geospatial",
@@ -394,31 +405,42 @@ export const HomePage: React.FC = () => {
               },
             ].map((item, idx) => (
               <ScrollReveal key={item.step} delayMs={idx * 90}>
-                <TiltCard3D
-                  variant="stone"
-                  className="flex h-full flex-col justify-between border border-[#B8B8AF] bg-[#F4F4EF] p-7 shadow-[0_14px_30px_-16px_rgba(16,19,17,0.25)]"
+                <ChamferedCard3D
+                  theme="stone"
+                  className="h-full shadow-[0_18px_36px_-18px_rgba(16,19,17,0.3)]"
                 >
-                  <div>
-                    <p className="font-mono-tech text-[11px] uppercase tracking-[0.18em] text-[#4D5742]">
-                      {item.step}
-                    </p>
-                    <h3 className="font-display mt-3 text-2xl font-bold">{item.title}</h3>
-                    <p className="mt-3 text-sm leading-relaxed text-[#3D433C]">{item.body}</p>
-                    <dl className="mt-5 grid grid-cols-2 gap-3 border-t border-[#D5D5CD] pt-4 font-mono-tech text-[11px]">
-                      {item.kv.map(([k, v]) => (
-                        <div key={k}>
-                          <dt className="text-[10px] uppercase text-[#555B54]">{k}</dt>
-                          <dd className="mt-0.5 font-semibold text-[#101311]">{v}</dd>
-                        </div>
-                      ))}
-                    </dl>
+                  <div className="flex h-full flex-col justify-between">
+                    <div className="relative border-b border-[#232B26] bg-[#080A09]">
+                      <ParticleStageCanvas variant={item.variant} />
+                      <span className="font-mono-tech absolute left-4 top-3 border border-[#344238] bg-[#080A09]/90 px-2.5 py-1 text-[10px] uppercase tracking-[0.18em] text-[#D6BA82]">
+                        {item.step}
+                      </span>
+                    </div>
+                    <div className="flex flex-1 flex-col justify-between p-7">
+                      <div>
+                        <h3 className="font-display text-2xl font-bold text-[#101311]">
+                          {item.title}
+                        </h3>
+                        <p className="mt-3 text-sm leading-relaxed text-[#3D433C]">{item.body}</p>
+                        <dl className="mt-5 grid grid-cols-2 gap-3 border-t border-[#D5D5CD] pt-4 font-mono-tech text-[11px]">
+                          {item.kv.map(([k, v]) => (
+                            <div key={k}>
+                              <dt className="text-[10px] uppercase text-[#555B54]">{k}</dt>
+                              <dd className="mt-0.5 font-semibold text-[#101311]">
+                                <ScrambleText text={v} />
+                              </dd>
+                            </div>
+                          ))}
+                        </dl>
+                      </div>
+                      <div className="mt-6">
+                        <TacticalButton3D to={item.ctaTo} variant="olive" className="w-full py-2.5">
+                          {item.ctaLabel} <ArrowRight className="h-3.5 w-3.5" />
+                        </TacticalButton3D>
+                      </div>
+                    </div>
                   </div>
-                  <div className="mt-6">
-                    <TacticalButton3D to={item.ctaTo} variant="ghost" className="w-full py-2.5">
-                      {item.ctaLabel} <ArrowRight className="h-3.5 w-3.5" />
-                    </TacticalButton3D>
-                  </div>
-                </TiltCard3D>
+                </ChamferedCard3D>
               </ScrollReveal>
             ))}
           </div>
@@ -525,40 +547,48 @@ export const HomePage: React.FC = () => {
           </ScrollReveal>
 
           <div className="grid grid-cols-1 gap-6 sm:grid-cols-2 lg:grid-cols-3">
-            {CORE_MODULES.map((mod, idx) => (
-              <ScrollReveal key={mod.code} delayMs={idx * 60}>
-                <TiltCard3D
-                  variant="dark"
-                  className="flex h-full flex-col justify-between border border-[#232B26] bg-[#0B0E0C] p-7 shadow-[0_18px_40px_-20px_rgba(0,0,0,0.8)]"
-                >
-                  <div>
-                    <div className="mb-4 flex items-center justify-between">
-                      <span className="flex h-9 w-9 items-center justify-center border border-[#344238] bg-[#131815]">
-                        {mod.icon}
-                      </span>
-                      <span className="font-mono-tech border border-[#79845A]/50 bg-[#141A16] px-2.5 py-0.5 text-[10px] text-[#D6BA82]">
-                        {mod.status}
-                      </span>
-                    </div>
-                    <p className="font-mono-tech text-[10px] uppercase tracking-[0.18em] text-[#79845A]">
-                      {mod.code}
-                    </p>
-                    <h3 className="font-display mt-1 text-lg font-bold text-[#E7EBDD]">
-                      {mod.title}
-                    </h3>
-                    <p className="mt-2 text-xs leading-relaxed text-[#A7B09F]">{mod.detail}</p>
-                  </div>
-                  <dl className="mt-5 grid grid-cols-2 gap-3 border-t border-[#232B26] pt-4 font-mono-tech text-[10px]">
-                    {mod.kvs.map(([k, v]) => (
-                      <div key={k}>
-                        <dt className="uppercase text-[#79845A]">{k}</dt>
-                        <dd className="mt-0.5 text-[#E7EBDD]">{v}</dd>
+            {CORE_MODULES.map((mod, idx) => {
+              const modes = ["uplink", "flow", "radial", "mesh", "lock", "pulse"] as const;
+              return (
+                <ScrollReveal key={mod.code} delayMs={idx * 60}>
+                  <ChamferedCard3D
+                    theme="dark"
+                    className="h-full shadow-[0_22px_44px_-22px_rgba(0,0,0,0.85)]"
+                  >
+                    <div className="flex h-full flex-col justify-between p-6">
+                      <div>
+                        <div className="mb-4 flex items-center justify-between">
+                          <span className="flex h-9 w-9 items-center justify-center border border-[#344238] bg-[#131815]">
+                            {mod.icon}
+                          </span>
+                          <span className="font-mono-tech border border-[#79845A]/50 bg-[#141A16] px-2.5 py-0.5 text-[10px] text-[#D6BA82]">
+                            <ScrambleText text={mod.status} />
+                          </span>
+                        </div>
+                        <ArrowMatrixGrid mode={modes[idx % modes.length]} />
+                        <p className="font-mono-tech mt-4 text-[10px] uppercase tracking-[0.18em] text-[#79845A]">
+                          {mod.code}
+                        </p>
+                        <h3 className="font-display mt-1 text-lg font-bold text-[#E7EBDD]">
+                          {mod.title}
+                        </h3>
+                        <p className="mt-2 text-xs leading-relaxed text-[#A7B09F]">{mod.detail}</p>
                       </div>
-                    ))}
-                  </dl>
-                </TiltCard3D>
-              </ScrollReveal>
-            ))}
+                      <dl className="mt-5 grid grid-cols-2 gap-3 border-t border-[#232B26] pt-4 font-mono-tech text-[10px]">
+                        {mod.kvs.map(([k, v]) => (
+                          <div key={k}>
+                            <dt className="uppercase text-[#79845A]">{k}</dt>
+                            <dd className="mt-0.5 text-[#E7EBDD]">
+                              <ScrambleText text={v.toUpperCase()} />
+                            </dd>
+                          </div>
+                        ))}
+                      </dl>
+                    </div>
+                  </ChamferedCard3D>
+                </ScrollReveal>
+              );
+            })}
           </div>
         </div>
       </section>
@@ -582,33 +612,55 @@ export const HomePage: React.FC = () => {
             </div>
           </ScrollReveal>
 
-          <div className="grid grid-cols-1 gap-6 sm:grid-cols-2 lg:grid-cols-3">
-            {DOMAIN_PAGES.map((p, idx) => (
-              <ScrollReveal key={p.to} delayMs={idx * 60}>
-                <TiltCard3D
-                  variant="stone"
-                  className="h-full border border-[#B8B8AF] bg-[#F4F4EF] p-7 shadow-[0_14px_30px_-16px_rgba(16,19,17,0.22)]"
-                >
-                  <div className="flex h-full flex-col justify-between">
-                    <div>
-                      <div className="flex items-center justify-between">
-                        <span className="font-mono-tech text-xs text-[#4D5742]">[ {p.code} ]</span>
-                        <span className="font-mono-tech text-[10px] uppercase tracking-wider text-[#555B54]">
-                          {p.metric}
+          <div className="grid grid-cols-1 gap-8 lg:grid-cols-12">
+            {/* Left Interactive 3D Point-Cloud Viewport */}
+            <div className="lg:col-span-5">
+              <DomainPointCloud3D
+                activeIndex={activeDomainIdx}
+                label={DOMAIN_PAGES[activeDomainIdx].title}
+              />
+            </div>
+
+            {/* Right Interactive Numbered Domain List */}
+            <div className="divide-y divide-[#B8B8AF] border-y border-[#B8B8AF] lg:col-span-7">
+              {DOMAIN_PAGES.map((p, idx) => {
+                const isActive = activeDomainIdx === idx;
+                return (
+                  <div
+                    key={p.to}
+                    onMouseEnter={() => setActiveDomainIdx(idx)}
+                    onFocus={() => setActiveDomainIdx(idx)}
+                    className={`flex flex-col justify-between gap-4 px-4 py-5 transition sm:flex-row sm:items-center ${
+                      isActive ? "bg-[#F6F6F2]" : "hover:bg-[#EFEFEA]"
+                    }`}
+                  >
+                    <div className="max-w-xl">
+                      <div className="flex flex-wrap items-center gap-3">
+                        <span className="font-mono-tech text-xs font-semibold text-[#4D5742]">
+                          {p.code}
+                        </span>
+                        <h3 className="font-display text-xl font-bold text-[#101311]">
+                          {p.title}
+                        </h3>
+                        <span className="border border-[#B8B8AF] bg-[#EAEAE4] px-2 py-0.5 font-mono-tech text-[10px] uppercase text-[#3D433C]">
+                          <ScrambleText text={p.metric.toUpperCase()} active={isActive} />
                         </span>
                       </div>
-                      <h3 className="font-display mt-3 text-xl font-bold">{p.title}</h3>
-                      <p className="mt-2 text-xs leading-relaxed text-[#3D433C]">{p.summary}</p>
+                      <p className="mt-1.5 text-xs leading-relaxed text-[#3D433C]">{p.summary}</p>
                     </div>
-                    <div className="mt-6">
-                      <TacticalButton3D to={p.to} variant="ghost" className="w-full py-2.5">
-                        Open Brief <ArrowRight className="h-3.5 w-3.5" />
+                    <div className="shrink-0">
+                      <TacticalButton3D
+                        to={p.to}
+                        variant={isActive ? "olive" : "ghost"}
+                        className="px-4 py-2"
+                      >
+                        Open Brief <ArrowUpRight className="h-3.5 w-3.5" />
                       </TacticalButton3D>
                     </div>
                   </div>
-                </TiltCard3D>
-              </ScrollReveal>
-            ))}
+                );
+              })}
+            </div>
           </div>
         </div>
       </section>

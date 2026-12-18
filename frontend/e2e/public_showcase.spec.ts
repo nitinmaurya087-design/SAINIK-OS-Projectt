@@ -49,8 +49,7 @@ test.describe("SAINIK OS Public Showcase & Responsive QA", () => {
       for (const route of PUBLIC_ROUTES) {
         await page.goto(route.path, { waitUntil: "domcontentloaded" });
         await expect(page.locator("h1").first()).toBeVisible({ timeout: 15000 });
-        const bodyText = await page.locator("body").innerText();
-        expect(bodyText).toMatch(route.pattern);
+        await expect(page.locator("body")).toContainText(route.pattern, { timeout: 15000 });
 
         const overflow = await page.evaluate(() => {
           return document.documentElement.scrollWidth > document.documentElement.clientWidth + 2;

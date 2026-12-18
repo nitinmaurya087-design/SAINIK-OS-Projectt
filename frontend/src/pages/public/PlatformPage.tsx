@@ -4,6 +4,7 @@ import { PublicLayout } from "../../components/PublicLayout";
 import { PageHero } from "../../components/PageHero";
 import { ScrollReveal } from "../../components/MotionPrimitives";
 import { TacticalButton3D, TiltCard3D } from "../../components/Tactical3D";
+import { ArrowMatrixGrid, ChamferedCard3D, ScrambleText } from "../../components/DefenseVisuals3D";
 
 const MODULES_MATRIX = [
   { code: "01", name: "Commander Dashboard", tier: "PARTIALLY OFFLINE", kv: "KPIs + Risk Telemetry", summary: "Live fleet readiness KPIs, status charts, and top-risk asset telemetry." },
@@ -79,24 +80,32 @@ export const PlatformPage: React.FC = () => {
           <h2 className="font-display mb-10 text-3xl font-bold sm:text-5xl">
             Honest Offline &amp; Online Capability Matrix
           </h2>
-          <div className="grid grid-cols-1 gap-5 sm:grid-cols-2 lg:grid-cols-3">
-            {MODULES_MATRIX.map((mod, i) => (
-              <ScrollReveal key={mod.code} delayMs={(i % 3) * 60}>
-                <TiltCard3D variant="dark" className="h-full border border-[#232B26] bg-[#0B0E0C] p-6">
-                  <div className="mb-3 flex items-center justify-between">
-                    <span className="font-mono-tech text-xs text-[#79845A]">[{mod.code}]</span>
-                    <span className="font-mono-tech border border-[#344238] px-2 py-0.5 text-[10px] text-[#A7B09F]">
-                      {mod.tier}
-                    </span>
-                  </div>
-                  <h3 className="font-display text-lg font-semibold">{mod.name}</h3>
-                  <p className="mt-2 text-xs leading-relaxed text-[#A7B09F]">{mod.summary}</p>
-                  <p className="mt-4 border-t border-[#232B26] pt-3 font-mono-tech text-[10px] uppercase tracking-wider text-[#D6BA82]">
-                    {mod.kv}
-                  </p>
-                </TiltCard3D>
-              </ScrollReveal>
-            ))}
+          <div className="grid grid-cols-1 gap-6 sm:grid-cols-2 lg:grid-cols-3">
+            {MODULES_MATRIX.map((mod, i) => {
+              const modes = ["uplink", "flow", "radial", "mesh", "lock", "pulse"] as const;
+              return (
+                <ScrollReveal key={mod.code} delayMs={(i % 3) * 60}>
+                  <ChamferedCard3D theme="dark" className="h-full">
+                    <div className="flex h-full flex-col justify-between p-6">
+                      <div>
+                        <div className="mb-3 flex items-center justify-between">
+                          <span className="font-mono-tech text-xs text-[#79845A]">[{mod.code}]</span>
+                          <span className="font-mono-tech border border-[#344238] px-2 py-0.5 text-[10px] text-[#A7B09F]">
+                            <ScrambleText text={mod.tier} />
+                          </span>
+                        </div>
+                        <ArrowMatrixGrid mode={modes[i % modes.length]} />
+                        <h3 className="font-display mt-4 text-lg font-semibold">{mod.name}</h3>
+                        <p className="mt-2 text-xs leading-relaxed text-[#A7B09F]">{mod.summary}</p>
+                      </div>
+                      <p className="mt-4 border-t border-[#232B26] pt-3 font-mono-tech text-[10px] uppercase tracking-wider text-[#D6BA82]">
+                        <ScrambleText text={mod.kv.toUpperCase()} />
+                      </p>
+                    </div>
+                  </ChamferedCard3D>
+                </ScrollReveal>
+              );
+            })}
           </div>
         </div>
       </section>
